@@ -1,0 +1,6 @@
+{
+  "name": "Bandicoot Island 96",
+  "description": "A lo-fi PS1-era 3D platformer with polygon models, dithered textures, hidden crates, camera shake, and chapter boss encounters.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
