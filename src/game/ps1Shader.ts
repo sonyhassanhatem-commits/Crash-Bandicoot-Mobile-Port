@@ -37,13 +37,15 @@ export function patchPs1Shader(material: THREE.Material): void {
 
     shader.fragmentShader =
       `uniform float uDitherStrength;
+      mat4 bayerMat = mat4(
+        0.0, 12.0, 3.0, 15.0,
+        8.0,  4.0, 11.0, 7.0,
+        2.0, 14.0, 1.0, 13.0,
+       10.0,  6.0, 9.0, 5.0
+      );
       float ps1Bayer4x4(vec2 coord) {
         vec2 p = mod(floor(coord), 4.0);
-        float a = mod(p.y, 2.0) * 2.0 + mod(p.x, 2.0);
-        float b = floor(p.y * 0.5) * 2.0 + floor(p.x * 0.5);
-        float mA = (a < 0.5) ? 0.0 : ((a < 1.5) ? 2.0 : ((a < 2.5) ? 3.0 : 1.0));
-        float mB = (b < 0.5) ? 0.0 : ((b < 1.5) ? 2.0 : ((b < 2.5) ? 3.0 : 1.0));
-        return ((mA * 4.0 + mB) / 16.0) - 0.46875;
+        return (bayerMat[int(p.x)][int(p.y)] / 16.0) - 0.46875;
       }\n` +
       shader.fragmentShader.replace(
         '#include <dithering_fragment>',

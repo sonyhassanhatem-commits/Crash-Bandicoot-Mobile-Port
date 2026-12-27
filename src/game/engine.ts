@@ -361,14 +361,14 @@ export function detectSoftwareWebGL(): boolean {
   try {
     const c = document.createElement('canvas');
     const gl = c.getContext('webgl2') || c.getContext('webgl');
-    if (!gl) return true;
+    if (!gl) return false;
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
     const gpu = String(gl.getParameter(param) ?? '');
     gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    return /SwiftShader|llvmpipe|softpipe/i.test(gpu);
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -3174,34 +3174,8 @@ export class BandicootEngine {
 
   private scheduleNextTick(): void {
     if (this.disposed) return;
-    if (this.isSoftwareGl) {
-      const gl = this.renderer.getContext() as WebGL2RenderingContext;
-      const sync = gl.fenceSync ? gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) : null;
-      gl.flush();
-      const poll = () => {
-        if (this.disposed) {
-          if (sync && gl.deleteSync) gl.deleteSync(sync);
-          return;
-        }
-        const state =
-          sync && gl.getSyncParameter
-            ? gl.getSyncParameter(sync, gl.SYNC_STATUS)
-            : gl.SIGNALED;
-        if (sync && state === gl.UNSIGNALED) {
-          this.isTimeoutId = true;
-          this.frameId = window.setTimeout(poll, 5);
-        } else {
-          if (sync && gl.deleteSync) gl.deleteSync(sync);
-          this.isTimeoutId = true;
-          this.frameId = window.setTimeout(this.tick, 80);
-        }
-      };
-      this.isTimeoutId = true;
-      this.frameId = window.setTimeout(poll, 5);
-    } else {
-      this.isTimeoutId = false;
-      this.frameId = requestAnimationFrame(this.tick);
-    }
+    this.isTimeoutId = false;
+    this.frameId = requestAnimationFrame(this.tick);
   }
 
   private pollGamepad(dt: number): void {

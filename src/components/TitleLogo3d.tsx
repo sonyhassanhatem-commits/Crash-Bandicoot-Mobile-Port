@@ -46,7 +46,6 @@ export const TitleLogo3d: React.FC<TitleLogo3dProps> = ({
     renderer.setSize(ps1W, ps1H, false);
     renderer.domElement.className = 'w-full h-full block pointer-events-none';
     renderer.domElement.style.imageRendering = 'pixelated';
-    renderer.domElement.style.filter = 'drop-shadow(0 8px 0 rgba(5, 1, 0, 0.92))';
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -239,31 +238,6 @@ export const TitleLogo3d: React.FC<TitleLogo3dProps> = ({
       plaqueGroup.rotation.z = Math.sin(elapsedSec * 1.05) * 0.015;
     }
 
-    function afterDraw(cb: () => void) {
-      if (disposed) return;
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      if (!gl || typeof gl.fenceSync !== 'function') {
-        timeoutId = window.setTimeout(cb, 85);
-        return;
-      }
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      const poll = () => {
-        if (disposed) {
-          if (sync) gl.deleteSync(sync);
-          return;
-        }
-        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-        if (state === gl.UNSIGNALED) {
-          timeoutId = window.setTimeout(poll, 5);
-        } else {
-          if (sync) gl.deleteSync(sync);
-          timeoutId = window.setTimeout(cb, 85);
-        }
-      };
-      timeoutId = window.setTimeout(poll, 5);
-    }
-
     function tick() {
       if (disposed) return;
       const elapsedSec = (performance.now() - startMs) / 1000;
@@ -271,21 +245,13 @@ export const TitleLogo3d: React.FC<TitleLogo3dProps> = ({
       renderer.render(scene, camera);
 
       if (prefersReducedMotion) return;
-      if (isSoftwareGl) {
-        afterDraw(tick);
-      } else {
-        rafId = window.requestAnimationFrame(tick);
-      }
+      rafId = window.requestAnimationFrame(tick);
     }
 
     applyPose(0);
     renderer.render(scene, camera);
     if (!prefersReducedMotion) {
-      if (isSoftwareGl) {
-        afterDraw(tick);
-      } else {
-        rafId = window.requestAnimationFrame(tick);
-      }
+      rafId = window.requestAnimationFrame(tick);
     }
 
     return () => {
@@ -357,7 +323,6 @@ export const PlaqueBanner3d: React.FC<PlaqueBanner3dProps> = ({
     renderer.setSize(ps1W, ps1H, false);
     renderer.domElement.className = 'w-full h-full block pointer-events-none';
     renderer.domElement.style.imageRendering = 'pixelated';
-    renderer.domElement.style.filter = 'drop-shadow(0 8px 0 rgba(5, 1, 0, 0.92))';
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -556,31 +521,6 @@ export const PlaqueBanner3d: React.FC<PlaqueBanner3dProps> = ({
       plaqueGroup.rotation.z = Math.sin(elapsedSec * 1.05) * 0.014;
     }
 
-    function afterDraw(cb: () => void) {
-      if (disposed) return;
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      if (!gl || typeof gl.fenceSync !== 'function') {
-        timeoutId = window.setTimeout(cb, 85);
-        return;
-      }
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      const poll = () => {
-        if (disposed) {
-          if (sync) gl.deleteSync(sync);
-          return;
-        }
-        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-        if (state === gl.UNSIGNALED) {
-          timeoutId = window.setTimeout(poll, 5);
-        } else {
-          if (sync) gl.deleteSync(sync);
-          timeoutId = window.setTimeout(cb, 85);
-        }
-      };
-      timeoutId = window.setTimeout(poll, 5);
-    }
-
     function tick() {
       if (disposed) return;
       const elapsedSec = (performance.now() - startMs) / 1000;
@@ -588,21 +528,13 @@ export const PlaqueBanner3d: React.FC<PlaqueBanner3dProps> = ({
       renderer.render(scene, camera);
 
       if (prefersReducedMotion) return;
-      if (isSoftwareGl) {
-        afterDraw(tick);
-      } else {
-        rafId = window.requestAnimationFrame(tick);
-      }
+      rafId = window.requestAnimationFrame(tick);
     }
 
     applyPose(0);
     renderer.render(scene, camera);
     if (!prefersReducedMotion) {
-      if (isSoftwareGl) {
-        afterDraw(tick);
-      } else {
-        rafId = window.requestAnimationFrame(tick);
-      }
+      rafId = window.requestAnimationFrame(tick);
     }
 
     return () => {

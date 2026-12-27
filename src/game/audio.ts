@@ -455,7 +455,7 @@ export class RetroAudioSynth {
     if (!this.ctx || !this.userInteracted || this.ctx.state !== 'running') return;
     const score = THEME_SCORES[this.musicTheme] ?? THEME_SCORES.beach;
     const STEP_SEC = score.stepSec;
-    const SCHEDULE_AHEAD_SEC = 0.12;
+    const SCHEDULE_AHEAD_SEC = 0.2;
     this.nextNoteTime = Math.max(this.nextNoteTime, this.ctx.currentTime + 0.04);
 
     const runScheduler = () => {
@@ -472,7 +472,7 @@ export class RetroAudioSynth {
     };
 
     runScheduler();
-    this.musicTimer = window.setInterval(runScheduler, 25);
+    this.musicTimer = window.setInterval(runScheduler, 50);
   }
 
   private stopMusicLoop(): void {

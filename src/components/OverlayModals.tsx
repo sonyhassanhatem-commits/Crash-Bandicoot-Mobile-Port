@@ -813,31 +813,6 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
       );
     }
 
-    function afterDraw(cb: () => void) {
-      if (disposed) return;
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      if (!gl || typeof gl.fenceSync !== 'function') {
-        timeoutId = window.setTimeout(cb, 85);
-        return;
-      }
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      const poll = () => {
-        if (disposed) {
-          if (sync) gl.deleteSync(sync);
-          return;
-        }
-        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-        if (state === gl.UNSIGNALED) {
-          timeoutId = window.setTimeout(poll, 5);
-        } else {
-          if (sync) gl.deleteSync(sync);
-          timeoutId = window.setTimeout(cb, 85);
-        }
-      };
-      timeoutId = window.setTimeout(poll, 5);
-    }
-
     function tick() {
       if (disposed) return;
       const elapsedSec = (performance.now() - startMs) / 1000;
@@ -845,21 +820,13 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
       renderer.render(scene, camera);
 
       if (prefersReducedMotion) return;
-      if (isSoftwareGl) {
-        afterDraw(tick);
-      } else {
-        rafId = window.requestAnimationFrame(tick);
-      }
+      rafId = window.requestAnimationFrame(tick);
     }
 
     applyPose(0);
     renderer.render(scene, camera);
     if (!prefersReducedMotion) {
-      if (isSoftwareGl) {
-        afterDraw(tick);
-      } else {
-        rafId = window.requestAnimationFrame(tick);
-      }
+      rafId = window.requestAnimationFrame(tick);
     }
 
     return () => {
