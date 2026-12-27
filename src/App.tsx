@@ -633,25 +633,6 @@ export default function App() {
             style={{ height: '0vh' }}
             className="absolute bottom-0 left-0 right-0 bg-black pointer-events-none z-20"
           />
-
-          {/* Subtle skip hint tucked neatly in top letterbox bar */}
-          <div className="absolute top-3 right-5 z-30 font-display text-[11px] tracking-[0.18em] text-[#e5e7eb]/70 uppercase pointer-events-none">
-            Click or Press Any Key to Skip
-          </div>
-
-          {/* Dramatic PS1 cutscene caption bar inside lower letterbox */}
-          {hud.cutsceneCaption && (
-            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 w-[90%] max-w-3xl text-center pointer-events-none px-4">
-              {hud.cutsceneSpeaker && (
-                <div className="font-display text-xs tracking-[0.2em] text-[#ffcf40] ps1-outline-sm uppercase mb-0.5">
-                  {hud.cutsceneSpeaker}
-                </div>
-              )}
-              <div className="font-display text-base md:text-lg text-[#fff8e6] ps1-outline-sm leading-snug drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
-                “{hud.cutsceneCaption}”
-              </div>
-            </div>
-          )}
         </div>
       )}
 
