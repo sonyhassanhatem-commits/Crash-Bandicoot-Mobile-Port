@@ -10,9 +10,11 @@ import {
   createExtraLifeTokenModel,
   createHazardModel,
   createPropModel,
+  createStopwatchModel,
   createTikiMaskModel,
   createVictoryChamberWorld,
   createWumpaFruitModel,
+  getPs1BrazierTopTexture,
   setBandicootExpression,
   type BandicootRig,
 } from './models';
@@ -35,6 +37,29 @@ import { INTRO_CUTSCENE_DURATION, IntroCutsceneDirector } from './introCutscene'
 import { applyPs1Options, createPs1Material } from './ps1Shader';
 import { attachCanyonPlatformVisuals, decorateStageWorld } from './ps1EnvDecorator';
 import {
+  assignTimeTrialCrateBonuses,
+  getLiveRelicPace,
+  getStopwatchSpawnPosition,
+  isTimeTrialEligibleStage,
+  isTimeTrialStageType,
+  stepTimeTrialClock,
+} from './timeTrial';
+import {
+  CORRIDOR_SECTOR_SIZE,
+  computeEnemyContactBounds,
+  getCorridorSectorIndex,
+  isSectorIndexVisible,
+  solveGroundShadow,
+} from './ps1Optimization';
+import {
+  createAdaptiveScalerState,
+  getActivePerfProfile,
+  getScaledInternalSize,
+  stepAdaptiveScaler,
+  type PerfProfileConfig,
+} from './mobileProfile';
+import { setText3dCacheLimit } from './ps1Text3dAtlas';
+import {
   applyVariableJumpCut,
   BOUNCE_CRATE_VELOCITY,
   clampDt,
@@ -44,24 +69,32 @@ import {
   stepFixedAccumulator,
   compute3dAimVelocity,
   computeBossPhase,
+  computeBonusLossDrainStep,
+  computeBurnDeathState,
+  computeCameraCutoutHidden,
   computeCondorPose,
   computeCrateSquashStretch,
   computeCrumbleShakeSeconds,
   computeDamageOutcome,
   computeDefaultJumpPose,
+  computeDroppedWumpaPlacements,
   computeDrowningDeathState,
   computeEatenDeathState,
   computeFrontFlipTransform,
   computeGodModePitRecoveryY,
   computeGroundFrictionDamping,
+  computeInvisibleCheckpointBehindToken,
   computeParabolicThrowVelocity,
   computePathProgressPct,
   computePendulumBladePose,
   computePiranhaLeapPose,
   computePlayerJumpVelocity,
+  computePlayerMoveSpeed,
   computeRelicTier,
+  computeRidePlatformStep,
   computeRipperRooCycleConfig,
   computeSlicedDeathState,
+  computeSpecialEnemyCycle,
   computeSpikeRollerPose,
   computeSpinLaunchVelocity,
   computeStormyPitLimit,
@@ -71,15 +104,18 @@ import {
   countStageCrates,
   didEarnClearGem,
   doesCeilingSpikeHitPlayer,
+  doesFireHazardHitPlayer,
   doesPendulumBladeHitPlayer,
   doesPinstripeCoverBlock,
   doesShockCoilHitPlayer,
   doesSpikeRollerHitPlayer,
+  evaluateRideObstacleHit,
   findRoadToNowhereRopeSupport,
   getAcidBarrelPose,
   getCreekRiverSurfaceY,
   getDeathSequenceDuration,
   getElectrocutionBeatState,
+  getFireHazardState,
   getLabThrowerAnimState,
   getNextKongStep,
   getPinstripeDeskPose,
@@ -96,6 +132,7 @@ import {
   overlapsXz,
   pickRandomArenaTntSpot,
   PINSTRIPE_COVER_BOXES,
+  type BlackoutPhase,
   resolveActiveCameraZone,
   resolveBonusExitOutcome,
   resolveCrashExpression,
@@ -104,6 +141,7 @@ import {
   resolveDeathAnimationFreezeState,
   resolveEnemyDeathStyle,
   resolveHazardDeathStyle,
+  resolveStandaloneBonusExit,
   resolveStageMusicTheme,
   resolveTurtleStompOutcome,
   resolveVenusFlytrapLandingOutcome,
@@ -118,6 +156,7 @@ import {
   shouldTriggerFrontFlip,
   SPIN_COOLDOWN,
   SPIN_DURATION,
+  stepBlackoutTransition,
   stepJumpTiming,
   TNT_EXPLOSION_RADIUS,
   TNT_FUSE_SECONDS,
@@ -142,11 +181,25 @@ import type {
   StageDef,
   StageId,
   StageTheme,
+  TimeTrialStatus,
 } from './types';
 import type { RetroAudioSynth } from './audio';
 
 const INTERNAL_WIDTH = 512;
 const INTERNAL_HEIGHT = 288;
+
+interface ActiveRideObstacle {
+  shape: 'dodge' | 'jump' | 'spin';
+  mesh: THREE.Group;
+  x: number;
+  baseY: number;
+  z: number;
+  w: number;
+  h: number;
+  d: number;
+  color: number;
+  smashed: boolean;
+}
 
 interface ActivePlatform {
   def: PlatformDef;
@@ -161,6 +214,10 @@ interface ActivePlatform {
   prevZ: number;
   crumbleState: 'idle' | 'shaking' | 'fallen';
   crumbleTimer: number;
+  rideTriggered: boolean;
+  rideProgress: number;
+  rideFinished: boolean;
+  rideObstacles: ActiveRideObstacle[];
 }
 
 interface ActiveCrate {
@@ -175,6 +232,10 @@ interface ActiveCrate {
   bounceDuration: number;
   bounceAmp: number;
   breakAnim: number;
+  bounceFruitDropped?: boolean;
+  bonusTokenRef?: ActiveBonusToken;
+  skipCrateCount?: boolean;
+  timeBonusSeconds?: 0 | 1 | 2 | 3;
 }
 
 interface ActiveEnemy {
@@ -192,6 +253,7 @@ interface ActiveEnemy {
   bounceSquash?: number;
   lastThrowCycle?: number;
   turtleFlipped?: boolean;
+  armoredNow?: boolean;
 }
 
 interface ActiveHazard {
@@ -217,12 +279,36 @@ interface ActiveFruit {
   vx?: number;
   vy?: number;
   vz?: number;
+  dropStartX?: number;
+  dropStartY?: number;
+  dropStartZ?: number;
+  dropTargetX?: number;
+  dropTargetY?: number;
+  dropTargetZ?: number;
+  dropPeak?: number;
+  dropElapsed?: number;
+  dropDuration?: number;
+  pickupDelay?: number;
 }
 
 interface ActiveBonusToken {
   def: BonusTokenDef;
   mesh: THREE.Group;
   collected: boolean;
+  released: boolean;
+  x: number;
+  y: number;
+  z: number;
+  popElapsed: number;
+  popDuration: number;
+  popStartX: number;
+  popStartY: number;
+  popStartZ: number;
+  popTargetX: number;
+  popTargetY: number;
+  popTargetZ: number;
+  popPeak: number;
+  pickupDelay: number;
 }
 
 interface BonusReturnSnapshot {
@@ -238,6 +324,8 @@ interface BonusReturnSnapshot {
   elapsedSeconds: number;
   cratesBroken: number;
   hiddenFound: number;
+  preBonusFruits: number;
+  preBonusLives: number;
 }
 
 interface ActiveProjectile {
@@ -356,19 +444,64 @@ const _vec3B = new THREE.Vector3();
 const _mat4 = new THREE.Matrix4();
 const _quat = new THREE.Quaternion();
 const _euler = new THREE.Euler();
+const _color = new THREE.Color();
+
+function padBoundingSphere(geo: THREE.BufferGeometry, pad = 2.0): void {
+  geo.computeBoundingSphere();
+  if (geo.boundingSphere) {
+    geo.boundingSphere.radius += pad;
+  }
+}
+
+let cachedSoftwareWebGL: boolean | null = null;
 
 export function detectSoftwareWebGL(): boolean {
+  if (cachedSoftwareWebGL !== null) return cachedSoftwareWebGL;
   try {
+    if (typeof document === 'undefined') return false;
     const c = document.createElement('canvas');
     const gl = c.getContext('webgl2') || c.getContext('webgl');
-    if (!gl) return false;
+    if (!gl) {
+      cachedSoftwareWebGL = false;
+      return false;
+    }
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
     const gpu = String(gl.getParameter(param) ?? '');
     gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe/i.test(gpu);
+    cachedSoftwareWebGL = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    return cachedSoftwareWebGL;
   } catch {
+    cachedSoftwareWebGL = false;
     return false;
+  }
+}
+
+export function createSafeWebGLRenderer(
+  params: THREE.WebGLRendererParameters,
+): THREE.WebGLRenderer | null {
+  try {
+    return new THREE.WebGLRenderer(params);
+  } catch {
+    try {
+      return new THREE.WebGLRenderer({ ...params, powerPreference: 'default' });
+    } catch {
+      return null;
+    }
+  }
+}
+
+export function disposeWebGLRenderer(renderer: THREE.WebGLRenderer | null): void {
+  if (!renderer) return;
+  try {
+    renderer.forceContextLoss();
+  } catch {
+    // Ignore if already lost
+  }
+  try {
+    renderer.dispose();
+  } catch {
+    // Ignore cleanup errors
   }
 }
 
@@ -379,7 +512,14 @@ export class BandicootEngine {
   private onCutsceneEffects: ((fx: CutsceneEffects | null) => void) | null = null;
 
   private isSoftwareGl: boolean;
-  private renderer: THREE.WebGLRenderer;
+  private perfProfile: PerfProfileConfig;
+  private adaptiveScaler = createAdaptiveScalerState();
+  private backgroundSuspended = false;
+  private appliedInternalW = INTERNAL_WIDTH;
+  private appliedInternalH = INTERNAL_HEIGHT;
+  private activeParticleCount = 260;
+  private renderer: THREE.WebGLRenderer | null;
+  private contextLost = false;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private keyLight: THREE.DirectionalLight;
@@ -390,6 +530,12 @@ export class BandicootEngine {
     THREE.MeshStandardMaterial,
     THREE.MeshStandardMaterial,
   ];
+  private timeCrateMats: [
+    THREE.MeshStandardMaterial,
+    THREE.MeshStandardMaterial,
+    THREE.MeshStandardMaterial,
+  ];
+  private timeCrateRailMat: THREE.MeshStandardMaterial;
   private pitSkirtMat: THREE.MeshBasicMaterial;
   private pitVoidMat: THREE.MeshBasicMaterial;
 
@@ -439,6 +585,16 @@ export class BandicootEngine {
   private pinstripeBurstsLeft = 0;
   private stepDustAccum = 0;
   private ambientParticleAccum = 0;
+  private savedBurnMats: Map<
+    THREE.MeshStandardMaterial,
+    {
+      color: number;
+      emissive: number;
+      emissiveIntensity: number;
+      map: THREE.Texture | null;
+      roughness: number;
+    }
+  > | null = null;
   private meteors: MeteorStrike[] = [];
   private introCutscene: IntroCutsceneDirector | null = null;
   private cutsceneElapsed = 0;
@@ -454,6 +610,11 @@ export class BandicootEngine {
   // Active stage entities
   private stage: StageDef = STAGES['ch1-level'];
   private platforms: ActivePlatform[] = [];
+  private cutoutCandidates: Array<{ obj: THREE.Object3D; x: number; z: number; topY: number }> = [];
+  private activeHiddenCutouts = new Set<THREE.Object3D>();
+  private sectorBuckets = new Map<number, THREE.Object3D[]>();
+  private sectorAxis: 'z' | 'x' = 'z';
+  private lastSectorCenter = Number.NaN;
   private crates: ActiveCrate[] = [];
   private enemies: ActiveEnemy[] = [];
   private hazards: ActiveHazard[] = [];
@@ -466,6 +627,16 @@ export class BandicootEngine {
   private bonusTokenCounts: Record<BonusTokenKind, number> = { tawna: 0, brio: 0, cortex: 0 };
   private collectedBonusTokenIds = new Set<string>();
   private bonusReturnSnapshot: BonusReturnSnapshot | null = null;
+  private bonusFruits = 0;
+  private bonusLives = 0;
+  private bonusLostActive = false;
+  private bonusLostPauseTimer = 0;
+  private bonusLostAccum = 0;
+  private bonusDropFruitSeq = 0;
+  private bonusDropCrateSeq = 0;
+  private bonusDropLifeSeq = 0;
+  private invisibleCheckpointPos: THREE.Vector3 | null = null;
+  private invisibleCheckpointTriggered = false;
   private eatenKillerEnemy: ActiveEnemy | null = null;
   private spinFaintStars: THREE.Group | null = null;
   private headCoverBlend = 0;
@@ -491,9 +662,11 @@ export class BandicootEngine {
     cameraShake: true,
     muted: false,
     touchControls: 'auto',
+    perfMode: 'auto',
   };
   private godMode = false;
   private superJump = false;
+  private turboMode = false;
 
   private playerPos = new THREE.Vector3(0, 0, 2);
   private playerVel = new THREE.Vector3(0, 0, 0);
@@ -523,6 +696,12 @@ export class BandicootEngine {
   private deathStartCamLook = new THREE.Vector3();
   private deathStyle: DeathStyle = 'pit';
   private pendingGameOver = false;
+  private blackoutPhase: BlackoutPhase = 'none';
+  private blackoutTimer = 0;
+  private blackoutSwapped = false;
+  private blackoutOpacity = 0;
+  private blackoutTarget: 'respawn' | 'boss_reset' | 'game_over' = 'respawn';
+  private blackoutPreserving = false;
   private levelClearTimer = 0;
   private victoryBurstAccum = 0;
 
@@ -541,6 +720,15 @@ export class BandicootEngine {
   private victory = false;
   private gemEarned = false;
   private relicEarned: RelicTier = 'none';
+  private clearedStages = new Set<StageId>();
+  private timeTrialEligible = false;
+  private timeTrialActive = false;
+  private timeTrialClockSeconds = 0;
+  private timeTrialFreezeRemaining = 0;
+  private timeTrialCompleted = false;
+  private stopwatchGroup: THREE.Group | null = null;
+  private stopwatchPos = new THREE.Vector3();
+  private stopwatchCollected = false;
 
   // Camera & juice
   private camPos = new THREE.Vector3(0, 4.2, 10.5);
@@ -564,6 +752,7 @@ export class BandicootEngine {
   private gpPreferredIndex: number | null = null;
   private gpPrevJump = false;
   private gpPrevSpin = false;
+  private gpPrevHudPeek = false;
   private gpPrevConfirm = false;
   private gpPrevBack = false;
   private gpPrevSelect = false;
@@ -591,24 +780,35 @@ export class BandicootEngine {
     this.onHudUpdate = onHudUpdate;
 
     this.isSoftwareGl = detectSoftwareWebGL();
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: false,
-      powerPreference: 'high-performance',
-    });
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.NoToneMapping;
-    this.renderer.setPixelRatio(1);
-    this.renderer.setSize(INTERNAL_WIDTH, INTERNAL_HEIGHT, false);
-    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.BasicShadowMap;
+    this.perfProfile = getActivePerfProfile('auto');
+    this.activeParticleCount = this.perfProfile.maxParticles;
+    setText3dCacheLimit(this.perfProfile.textCacheLimit);
+    const initSize = getScaledInternalSize(this.perfProfile, 1);
+    this.appliedInternalW = initSize.width;
+    this.appliedInternalH = initSize.height;
 
-    const canvas = this.renderer.domElement;
-    canvas.style.width = '100%';
-    canvas.style.height = '100%';
-    canvas.style.display = 'block';
-    canvas.style.imageRendering = 'pixelated';
-    canvas.setAttribute('data-testid', 'game-canvas');
-    this.container.appendChild(canvas);
+    this.renderer = createSafeWebGLRenderer({
+      antialias: false,
+      powerPreference: this.perfProfile.tier === 'high' ? 'high-performance' : 'default',
+    });
+    if (this.renderer) {
+      this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+      this.renderer.toneMapping = THREE.NoToneMapping;
+      this.renderer.setPixelRatio(1);
+      this.renderer.setSize(this.appliedInternalW, this.appliedInternalH, false);
+      this.renderer.shadowMap.enabled = !this.isSoftwareGl && this.perfProfile.shadowsEnabled;
+      this.renderer.shadowMap.type = THREE.BasicShadowMap;
+
+      const canvas = this.renderer.domElement;
+      canvas.style.width = '100%';
+      canvas.style.height = '100%';
+      canvas.style.display = 'block';
+      canvas.style.imageRendering = 'pixelated';
+      canvas.setAttribute('data-testid', 'game-canvas');
+      canvas.addEventListener('webglcontextlost', this.handleContextLost, false);
+      canvas.addEventListener('webglcontextrestored', this.handleContextRestored, false);
+      this.container.appendChild(canvas);
+    }
 
     this.scene = new THREE.Scene();
 
@@ -624,8 +824,9 @@ export class BandicootEngine {
 
     this.keyLight = new THREE.DirectionalLight(0xfff2cc, 1.65);
     this.keyLight.position.set(14, 24, 14);
-    this.keyLight.castShadow = !this.isSoftwareGl;
-    this.keyLight.shadow.mapSize.set(1024, 1024);
+    this.keyLight.castShadow = !this.isSoftwareGl && this.perfProfile.shadowsEnabled;
+    const shadowSize = this.perfProfile.shadowMapSize;
+    this.keyLight.shadow.mapSize.set(shadowSize, shadowSize);
     this.keyLight.shadow.camera.near = 2;
     this.keyLight.shadow.camera.far = 70;
     const d = 18;
@@ -647,6 +848,16 @@ export class BandicootEngine {
       createPs1Material({ map: this.textures.crateTnt2, roughness: 0.72, emissive: 0x520f06, emissiveIntensity: 0.45 }),
       createPs1Material({ map: this.textures.crateTnt3, roughness: 0.72, emissive: 0x3b0c0c, emissiveIntensity: 0.4 }),
     ];
+    this.timeCrateMats = [
+      createPs1Material({ map: this.textures.crateTime1, roughness: 0.68, emissive: 0x664200, emissiveIntensity: 0.52 }),
+      createPs1Material({ map: this.textures.crateTime2, roughness: 0.68, emissive: 0x664200, emissiveIntensity: 0.52 }),
+      createPs1Material({ map: this.textures.crateTime3, roughness: 0.68, emissive: 0x664200, emissiveIntensity: 0.52 }),
+    ];
+    this.timeCrateRailMat = createPs1Material({
+      color: 0xb8760b,
+      roughness: 0.62,
+      metalness: 0.08,
+    });
     this.pitSkirtMat = new THREE.MeshBasicMaterial({ map: this.textures.pitFade, color: 0xffffff });
     this.pitVoidMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
     this.scene.add(this.worldGroup);
@@ -692,20 +903,38 @@ export class BandicootEngine {
       });
       _mat4.makeScale(0, 0, 0);
       this.particleMesh.setMatrixAt(i, _mat4);
-      this.particleMesh.setColorAt(i, new THREE.Color(0xffaa33));
+      _color.setHex(0xffaa33);
+      this.particleMesh.setColorAt(i, _color);
     }
     this.particleMesh.instanceMatrix.needsUpdate = true;
     this.scene.add(this.particleMesh);
 
     this.setupTitleDiorama();
     this.bindEvents();
-    if (!this.isSoftwareGl) {
-      this.renderer.compile(this.scene, this.camera);
+    if (this.renderer && !this.isSoftwareGl) {
+      try {
+        this.renderer.compile(this.scene, this.camera);
+      } catch {
+        // Ignore shader precompile failure on constrained WebGL contexts
+      }
     }
 
     this.lastNow = performance.now();
     this.scheduleNextTick();
   }
+
+  public hasWebGL(): boolean {
+    return this.renderer !== null;
+  }
+
+  private handleContextLost = (e: Event): void => {
+    e.preventDefault();
+    this.contextLost = true;
+  };
+
+  private handleContextRestored = (): void => {
+    this.contextLost = false;
+  };
 
   private bindEvents(): void {
     window.addEventListener('keydown', this.handleKeyDown);
@@ -741,6 +970,7 @@ export class BandicootEngine {
     this.gpMoveZ = 0;
     this.gpPrevJump = false;
     this.gpPrevSpin = false;
+    this.gpPrevHudPeek = false;
     this.gpPrevConfirm = false;
     this.gpPrevBack = false;
     this.gpPrevSelect = false;
@@ -779,6 +1009,19 @@ export class BandicootEngine {
     if (document.hidden) {
       this.keysHeld.clear();
       this.jumpHeld = false;
+      if (this.frameId) {
+        if (this.isTimeoutId) {
+          clearTimeout(this.frameId);
+        } else {
+          cancelAnimationFrame(this.frameId);
+        }
+        this.frameId = 0;
+      }
+    } else if (!this.disposed) {
+      this.lastNow = performance.now();
+      if (!this.frameId) {
+        this.scheduleNextTick();
+      }
     }
   };
 
@@ -813,6 +1056,11 @@ export class BandicootEngine {
         code === 'KeyX'
       ) {
         this.spinJustPressed = true;
+      }
+      if (code === 'KeyR' && this.timeTrialActive && this.blackoutPhase === 'none') {
+        e.preventDefault();
+        this.restartTimeTrial();
+        return;
       }
     }
     this.keysHeld.add(code);
@@ -866,15 +1114,84 @@ export class BandicootEngine {
     this.audio.setMusicTheme(theme);
   }
 
+  public setBackgroundSuspended(suspended: boolean): void {
+    const changed = this.backgroundSuspended !== suspended;
+    this.backgroundSuspended = suspended;
+    if (changed && !suspended) {
+      this.lastNow = performance.now();
+    }
+  }
+
+  private applyInternalResolution(scale: number): void {
+    if (!this.renderer) return;
+    const { width, height } = getScaledInternalSize(this.perfProfile, scale);
+    if (width === this.appliedInternalW && height === this.appliedInternalH) return;
+    this.appliedInternalW = width;
+    this.appliedInternalH = height;
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private applyPerfProfile(profile: PerfProfileConfig): void {
+    const tierChanged = profile.tier !== this.perfProfile.tier;
+    this.perfProfile = profile;
+    this.activeParticleCount = Math.min(this.particles.length, profile.maxParticles);
+    setText3dCacheLimit(profile.textCacheLimit);
+    if (this.particleCursor >= this.activeParticleCount) {
+      this.particleCursor = 0;
+    }
+    if (this.renderer) {
+      const enableShadows = !this.isSoftwareGl && profile.shadowsEnabled;
+      this.renderer.shadowMap.enabled = enableShadows;
+      this.keyLight.castShadow = enableShadows;
+      if (enableShadows && this.keyLight.shadow.mapSize.x !== profile.shadowMapSize) {
+        this.keyLight.shadow.map?.dispose();
+        this.keyLight.shadow.map = null;
+        this.keyLight.shadow.mapSize.set(profile.shadowMapSize, profile.shadowMapSize);
+      }
+      this.renderer.shadowMap.needsUpdate = enableShadows;
+    }
+    if (tierChanged) {
+      this.adaptiveScaler = createAdaptiveScalerState();
+      this.lastSectorCenter = -999999;
+      this.updateCorridorSectorCulling();
+    }
+    this.applyInternalResolution(1);
+  }
+
   public setOptions(opts: GameOptions): void {
     this.options = opts;
     applyPs1Options(opts.ps1Dither, opts.vertexJitter);
     this.audio.setMuted(opts.muted);
+    this.applyPerfProfile(getActivePerfProfile(opts.perfMode));
   }
 
   public setCheatPowers(powers: { godMode: boolean; superJump: boolean }): void {
     this.godMode = powers.godMode;
     this.superJump = powers.superJump;
+    this.emitHud();
+  }
+
+  public setPostGameTurbo(enabled: boolean): void {
+    this.turboMode = enabled;
+    this.emitHud();
+  }
+
+  public setClearedStages(stageIds: ReadonlyArray<StageId>): void {
+    this.clearedStages = new Set(stageIds);
+    const nextEligible = isTimeTrialEligibleStage(
+      this.stage,
+      this.clearedStages.has(this.stage.id),
+    );
+    this.timeTrialEligible = nextEligible || this.timeTrialActive;
+    if (this.stopwatchGroup) {
+      this.stopwatchGroup.visible =
+        this.screen === 'playing' &&
+        this.timeTrialEligible &&
+        !this.stopwatchCollected &&
+        !this.timeTrialActive;
+    }
     this.emitHud();
   }
 
@@ -980,14 +1297,34 @@ export class BandicootEngine {
     this.victory = false;
     this.gemEarned = false;
     this.relicEarned = 'none';
+    this.timeTrialEligible = isTimeTrialEligibleStage(def, this.clearedStages.has(def.id));
+    this.timeTrialActive = false;
+    this.timeTrialClockSeconds = 0;
+    this.timeTrialFreezeRemaining = 0;
+    this.timeTrialCompleted = false;
+    this.stopwatchCollected = false;
     this.checkpointReached = false;
     this.switchActivated = false;
     this.checkpointPos.set(def.spawn.x, def.spawn.y, def.spawn.z);
+    const invCp = computeInvisibleCheckpointBehindToken(def);
+    this.invisibleCheckpointPos = invCp ? new THREE.Vector3(invCp.x, invCp.y, invCp.z) : null;
+    this.invisibleCheckpointTriggered = false;
+    this.bonusFruits = 0;
+    this.bonusLives = 0;
+    this.bonusLostActive = false;
+    this.bonusLostPauseTimer = 0;
+    this.bonusLostAccum = 0;
     this.trauma = 0;
     this.hitstopTimer = 0;
     this.playerDeadTimer = 0;
     this.levelClearTimer = 0;
     this.pendingGameOver = false;
+    if (!this.blackoutPreserving) {
+      this.blackoutPhase = 'none';
+      this.blackoutTimer = 0;
+      this.blackoutSwapped = false;
+      this.blackoutOpacity = 0;
+    }
     this.bossKoTimer = 0;
     this.brioWindowBroken = false;
     this.brioMutated = false;
@@ -1016,7 +1353,101 @@ export class BandicootEngine {
         this.grounded = true;
         this.camPos.set(0.0, 6.9, -73.0);
         this.camLook.set(0.0, 0.4, -84.2);
+      } else if (target === 'leaves') {
+        const leaf1 = this.platforms.find((p) => p.def.id === 'c2-drift-leaf-1');
+        if (leaf1) {
+          this.playerPos.set(leaf1.def.x, leaf1.def.y + leaf1.def.h * 0.5, leaf1.def.z + 5.8);
+          this.camPos.set(leaf1.def.x + 2.0, leaf1.def.y + 7.4, leaf1.def.z + 11.2);
+          this.camLook.set(leaf1.def.x + 2.6, leaf1.def.y + 0.5, leaf1.def.z - 10.0);
+        }
+        this.playerVel.set(0, 0, 0);
+        this.playerYaw = Math.PI;
+        this.grounded = true;
+      } else if (target === 'ridefloor') {
+        const rf = this.platforms.find((p) => p.def.id === 'c2-ride-floor');
+        if (rf) {
+          this.playerPos.set(rf.def.x, rf.def.y + rf.def.h * 0.5, rf.def.z);
+          this.camPos.set(rf.def.x, rf.def.y + 6.5, rf.def.z + 10.2);
+          this.camLook.set(rf.def.x, rf.def.y + 1.5, rf.def.z - 20.0);
+        }
+        this.playerVel.set(0, 0, 0);
+        this.playerYaw = Math.PI;
+        this.grounded = true;
+      } else if (target === 'parkour' || target === 'creekParkour') {
+        const pk = this.platforms.find((p) => p.def.id.includes('cpk') || (p.def.z <= -272 && p.def.z >= -350));
+        if (pk) {
+          this.playerPos.set(pk.def.x, pk.def.y + pk.def.h * 0.5, pk.def.z);
+          this.standingPlatform = pk;
+        } else {
+          this.playerPos.set(0, 1.0, -282);
+          this.standingPlatform = null;
+        }
+        this.camPos.set(this.playerPos.x, this.playerPos.y + 4.15, this.playerPos.z + 4.85);
+        this.camLook.set(this.playerPos.x, this.playerPos.y + 0.65, this.playerPos.z - 3.35);
+        this.camera.position.copy(this.camPos);
+        this.camera.lookAt(this.camLook);
+        this.playerVel.set(0, 0, 0);
+        this.playerYaw = Math.PI;
+        this.grounded = true;
       }
+      this.heroRig.root.position.copy(this.playerPos);
+      this.heroRig.root.rotation.y = this.playerYaw;
+      this.emitHud();
+    } else if (this.stage.id === 'ch1-level') {
+      if (target === 'deep') {
+        this.playerPos.set(56, 3.85, -239);
+        this.camPos.set(56, 8.2, -233.5);
+        this.camLook.set(56, 4.4, -248.0);
+        this.playerYaw = Math.PI;
+      } else if (target === 'side2d') {
+        this.playerPos.set(22, 3.0, -85);
+        this.camPos.set(24.2, 5.2, -73.6);
+        this.camLook.set(24.0, 4.35, -85);
+        this.playerYaw = Math.PI / 2;
+      } else if (target === 'side2dStart') {
+        this.playerPos.set(1.8, 0.95, -85);
+        this.camPos.set(1.5, 4.0, -71.5);
+        this.camLook.set(0.5, 2.6, -85);
+        this.playerYaw = Math.PI / 2;
+      } else if (target === 'side2dSecond') {
+        this.playerPos.set(-13.8, 7.9, -503.2);
+        this.camPos.set(-21.0, 11.4, -487.5);
+        this.camLook.set(-21.0, 8.8, -503.2);
+        this.playerYaw = -Math.PI / 2;
+      }
+      this.playerVel.set(0, 0, 0);
+      this.grounded = true;
+      this.heroRig.root.position.copy(this.playerPos);
+      this.heroRig.root.rotation.y = this.playerYaw;
+    } else if (this.stage.id === 'ch3-level') {
+      if (target === 'slabs') {
+        this.playerPos.set(46.0, 4.4, 0);
+        this.camPos.set(52.0, 6.8, 12.2);
+        this.camLook.set(52.0, 5.6, 0);
+      } else if (target === 'fire') {
+        this.playerPos.set(69.8, 7.05, 0);
+        this.camPos.set(78.2, 10.6, 14.8);
+        this.camLook.set(78.2, 8.6, 0);
+      } else if (target === 'parkour') {
+        this.playerPos.set(138.5, 11.05, 0);
+        this.camPos.set(145.0, 13.4, 12.8);
+        this.camLook.set(145.0, 12.0, 0);
+      } else if (target === 'lifts') {
+        this.playerPos.set(172.0, 16.65, 0);
+        this.camPos.set(176.5, 19.0, 12.4);
+        this.camLook.set(176.5, 17.6, 0);
+      } else if (target === 'final' || target === 'goal') {
+        this.playerPos.set(408.5, 39.55, 0);
+        this.camPos.set(411.5, 41.8, 12.4);
+        this.camLook.set(411.5, 40.5, 0);
+      } else {
+        this.playerPos.set(2.0, 0.05, 0);
+        this.camPos.set(5.4, 2.35, 12.2);
+        this.camLook.set(5.4, 1.35, 0);
+      }
+      this.playerVel.set(0, 0, 0);
+      this.playerYaw = Math.PI / 2;
+      this.grounded = true;
       this.heroRig.root.position.copy(this.playerPos);
       this.heroRig.root.rotation.y = this.playerYaw;
       this.emitHud();
@@ -1097,6 +1528,8 @@ export class BandicootEngine {
       elapsedSeconds: this.elapsedSeconds,
       cratesBroken: this.cratesBroken,
       hiddenFound: this.hiddenFound,
+      preBonusFruits: this.fruitsCount,
+      preBonusLives: this.livesCount,
     };
 
     this.audio.playBonusWarp();
@@ -1104,21 +1537,57 @@ export class BandicootEngine {
     this.startStage(bonusStageId, true);
   }
 
-  private returnFromBonusRound(reason: 'warp' | 'pit' | 'hazard'): void {
+  public triggerBonusLossPreview(): void {
+    if (!this.stage.bonus) return;
+    this.bonusFruits = 14;
+    this.cratesBroken = Math.min(this.cratesTotal, 9);
+    this.bonusLives = 2;
+    this.bonusLostActive = true;
+    this.bonusLostPauseTimer = 0.55;
+    this.bonusLostAccum = 0;
+    this.emitHud();
+  }
+
+  private startBonusLostSequence(): void {
+    if (this.bonusLostActive) return;
+    this.bonusLostActive = true;
+    this.bonusLostPauseTimer = 0.55;
+    this.bonusLostAccum = 0;
+    this.playerVel.set(0, 0, 0);
+    this.audio.playCrateSmash();
+    this.spawnBurst(this.playerPos.x, this.playerPos.y + 0.8, this.playerPos.z, 18, 0xff5a36);
+    this.emitHud();
+  }
+
+  private finishBonusRoundExit(reason: 'warp' | 'pit' | 'hazard'): void {
+    const snap = this.bonusReturnSnapshot;
+    const lost = reason !== 'warp';
     const out = resolveBonusExitOutcome({
-      lives: this.livesCount,
-      fruits: this.fruitsCount,
+      lives: lost && snap ? snap.preBonusLives : this.livesCount,
+      fruits: lost && snap ? snap.preBonusFruits : this.fruitsCount,
       reason,
     });
-    const snap = this.bonusReturnSnapshot;
     this.bonusReturnSnapshot = null;
+    this.bonusLostActive = false;
+    this.bonusFruits = 0;
+    this.bonusLives = 0;
 
-    if (!snap) {
-      this.livesCount = out.returnLives;
-      this.fruitsCount = out.returnFruits;
-      this.startStage('ch2-level', true);
+    const exitAction = resolveStandaloneBonusExit({
+      hasReturnSnapshot: Boolean(snap),
+      reason,
+    });
+    if (exitAction === 'game_over') {
+      this.livesCount = 0;
+      this.pendingGameOver = true;
+      this.audio.setMusicActive(false);
+      this.startBlackoutTransition('game_over');
       return;
     }
+    if (exitAction === 'bonus_clear') {
+      this.completeStage(true);
+      return;
+    }
+    if (!snap) return;
 
     const savedMask = this.maskLevel;
     this.startStage(snap.stageId, true);
@@ -1164,6 +1633,7 @@ export class BandicootEngine {
     for (const tok of this.bonusTokens) {
       if (snap.collectedTokenIds.has(tok.def.id)) {
         tok.collected = true;
+        tok.released = true;
         tok.mesh.visible = false;
       }
     }
@@ -1175,6 +1645,14 @@ export class BandicootEngine {
     this.audio.playBonusWarp();
     this.spawnBurst(this.playerPos.x, this.playerPos.y + 1.0, this.playerPos.z, 22, 0x38e4ae);
     this.emitHud();
+  }
+
+  private returnFromBonusRound(reason: 'warp' | 'pit' | 'hazard'): void {
+    if (reason === 'warp') {
+      this.finishBonusRoundExit('warp');
+    } else {
+      this.startBonusLostSequence();
+    }
   }
 
   private resetDeathVisuals(): void {
@@ -1232,6 +1710,20 @@ export class BandicootEngine {
     this.heroRig.charredStarR.visible = true;
     this.heroRig.charredStandingBody.visible = false;
     this.heroRig.charredStandingBody.scale.set(1, 1, 1);
+    this.heroRig.charredRealEyes.visible = false;
+    this.heroRig.charredRealEyes.scale.setScalar(0.76);
+    this.heroRig.charredRealEyes.position.set(0, 1.76, 0.25);
+    if (this.savedBurnMats) {
+      for (const [mat, orig] of this.savedBurnMats) {
+        mat.color.setHex(orig.color);
+        mat.emissive.setHex(orig.emissive);
+        mat.emissiveIntensity = orig.emissiveIntensity;
+        mat.map = orig.map;
+        mat.roughness = orig.roughness;
+        mat.needsUpdate = true;
+      }
+      this.savedBurnMats = null;
+    }
     this.heroRig.skeletonGroup.visible = false;
     this.heroRig.skeletonGroup.rotation.set(0, 0, 0);
     if (this.heroRig.skeletonSprite) {
@@ -1294,6 +1786,8 @@ export class BandicootEngine {
 
   private resetPlayerToSpawn(): void {
     this.playerPos.copy(this.checkpointPos);
+    this.lastSectorCenter = Number.NaN;
+    this.updateCorridorSectorCulling();
     this.playerVel.set(0, 0, 0);
     this.playerYaw = Math.PI;
     this.grounded = true;
@@ -1308,6 +1802,26 @@ export class BandicootEngine {
     this.jumpIsFlip = false;
     this.jumpFlipProgress = 0;
     this.playerIdleTimer = 0;
+
+    // Reset triggered drifting leaves & ride-on obstacle floor back to their starting docks on respawn
+    for (const p of this.platforms) {
+      if (p.def.kind === 'driftLeaf' || p.def.kind === 'rideFloor') {
+        p.rideTriggered = false;
+        p.rideProgress = 0;
+        p.rideFinished = false;
+        p.curX = p.def.x;
+        p.curY = p.def.y;
+        p.curZ = p.def.z;
+        p.prevX = p.def.x;
+        p.prevY = p.def.y;
+        p.prevZ = p.def.z;
+        p.mesh.position.set(p.def.x, p.def.y, p.def.z);
+        for (const obs of p.rideObstacles) {
+          obs.smashed = false;
+          obs.mesh.visible = true;
+        }
+      }
+    }
 
     const camZone =
       this.stage.kind === 'platformer'
@@ -1329,8 +1843,8 @@ export class BandicootEngine {
     setBandicootExpression(this.heroRig, 'grin');
 
     if (camZone?.mode === 'topDown') {
-      this.camPos.set(this.playerPos.x * 0.45, Math.max(-0.5, this.playerPos.y) + 7.2, this.playerPos.z + 7.6);
-      this.camLook.set(this.playerPos.x * 0.55, Math.max(-0.5, this.playerPos.y) + 0.3, this.playerPos.z - 3.6);
+      this.camPos.set(this.playerPos.x * 0.45, Math.max(-0.5, this.playerPos.y) + 7.4, this.playerPos.z + 5.2);
+      this.camLook.set(this.playerPos.x * 0.55, Math.max(-0.5, this.playerPos.y) + 0.2, this.playerPos.z - 1.8);
       return;
     }
 
@@ -1339,11 +1853,49 @@ export class BandicootEngine {
   }
 
   private clearWorld(): void {
+    const sharedTex = new Set<THREE.Texture>(
+      Object.values(this.textures).filter((v): v is THREE.Texture => v instanceof THREE.Texture),
+    );
+    const sharedMat = new Set<THREE.Material>([
+      ...this.tntCountdownMats,
+      ...this.timeCrateMats,
+      this.timeCrateRailMat,
+      this.pitSkirtMat,
+      this.pitVoidMat,
+    ]);
+    const disposedGeos = new Set<THREE.BufferGeometry>();
+    const disposedMats = new Set<THREE.Material>();
+    const disposedTex = new Set<THREE.Texture>();
+
+    this.worldGroup.traverse((obj) => {
+      if (obj instanceof THREE.Mesh || obj instanceof THREE.LineSegments || obj instanceof THREE.Points) {
+        if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+          disposedGeos.add(obj.geometry);
+          obj.geometry.dispose();
+        }
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const mat of mats) {
+          if (!mat || sharedMat.has(mat) || disposedMats.has(mat)) continue;
+          disposedMats.add(mat);
+          const maybeStd = mat as THREE.MeshStandardMaterial;
+          if (maybeStd.map && !sharedTex.has(maybeStd.map) && !disposedTex.has(maybeStd.map)) {
+            disposedTex.add(maybeStd.map);
+            maybeStd.map.dispose();
+          }
+          mat.dispose();
+        }
+      }
+    });
     while (this.worldGroup.children.length > 0) {
       const child = this.worldGroup.children[0];
       this.worldGroup.remove(child);
     }
     this.platforms = [];
+    this.cutoutCandidates = [];
+    this.activeHiddenCutouts.clear();
+    this.sectorBuckets.clear();
+    this.lastSectorCenter = Number.NaN;
+    this.stopwatchGroup = null;
     this.crates = [];
     this.enemies = [];
     this.hazards = [];
@@ -1413,6 +1965,33 @@ export class BandicootEngine {
       this.hemiLight.color.setHex(0xc2b8ff);
       this.hemiLight.groundColor.setHex(0x241528);
       this.keyLight.color.setHex(0xffead2);
+    } else if (theme === 'arctic') {
+      const sky = 0x8ad8f5;
+      this.scene.background = new THREE.Color(0x52b6e8);
+      this.scene.fog = new THREE.Fog(sky, 34, 118);
+      this.hemiLight.intensity = 1.28;
+      this.hemiLight.color.setHex(0xe8fbff);
+      this.hemiLight.groundColor.setHex(0x2a668a);
+      this.keyLight.intensity = 1.72;
+      this.keyLight.color.setHex(0xf2fcff);
+    } else if (theme === 'sky') {
+      const sky = 0xffa878;
+      this.scene.background = new THREE.Color(0xf27d6b);
+      this.scene.fog = new THREE.Fog(sky, 38, 128);
+      this.hemiLight.intensity = 1.32;
+      this.hemiLight.color.setHex(0xffe9c2);
+      this.hemiLight.groundColor.setHex(0x8a3d5a);
+      this.keyLight.intensity = 1.78;
+      this.keyLight.color.setHex(0xffe29e);
+    } else if (theme === 'crystal') {
+      const sky = 0x170c38;
+      this.scene.background = new THREE.Color(0x0f0729);
+      this.scene.fog = new THREE.Fog(sky, 32, 110);
+      this.hemiLight.intensity = 1.18;
+      this.hemiLight.color.setHex(0x9ceeff);
+      this.hemiLight.groundColor.setHex(0x3a1052);
+      this.keyLight.intensity = 1.55;
+      this.keyLight.color.setHex(0xf5b8ff);
     } else {
       const sky = 0x4d1720;
       this.scene.background = new THREE.Color(sky);
@@ -1435,10 +2014,15 @@ export class BandicootEngine {
 
     // Position Bandicoot in bottom-right foreground of Title Screen!
     this.playerPos.set(1.35, 0, 1.5);
+    this.lastSectorCenter = Number.NaN;
+    this.updateCorridorSectorCulling();
     this.heroRig.root.position.copy(this.playerPos);
     this.heroRig.root.rotation.y = this.playerYaw;
     this.heroRig.spinTornado.visible = false;
     this.maskCompanion.visible = false;
+    if (this.stopwatchGroup) {
+      this.stopwatchGroup.visible = false;
+    }
     this.heroShadow.position.set(1.35, 0.02, 1.5);
     this.heroShadow.visible = true;
 
@@ -1469,6 +2053,15 @@ export class BandicootEngine {
       this.hemiLight.groundColor.setHex(0x161b26);
       this.keyLight.intensity = 1.45;
       this.keyLight.color.setHex(0xd6e4ff);
+    } else if (def.id === 'ch3-level') {
+      // Sunset Vista warm fiery twilight sky matching authentic PS1 reference photos!
+      this.scene.background = new THREE.Color(0x6e142e);
+      this.scene.fog = new THREE.Fog(0x8a2422, 46, 155);
+      this.hemiLight.intensity = 1.22;
+      this.hemiLight.color.setHex(0xd47a6c);
+      this.hemiLight.groundColor.setHex(0x364026);
+      this.keyLight.intensity = 1.48;
+      this.keyLight.color.setHex(0xffc88a);
     } else if (def.id === 'road-to-nowhere') {
       // Road to Nowhere luminous white-ivory high-altitude cloud fog matching PS1 sky bridge!
       this.scene.background = new THREE.Color(0xd5dfea);
@@ -1480,12 +2073,22 @@ export class BandicootEngine {
       this.keyLight.color.setHex(0xfff9ee);
     }
 
-    if (def.kind !== 'boss' && def.id !== 'stormy-ascent' && def.id !== 'road-to-nowhere') {
-      // Distant horizon plane (ocean / canopy / molten magma / glowing acid vat / castle moat)
+    if (
+      def.kind !== 'boss' &&
+      def.id !== 'stormy-ascent' &&
+      def.id !== 'road-to-nowhere' &&
+      def.id !== 'side-shadow-keep' &&
+      def.id !== 'ch3-level'
+    ) {
+      const worldMinZ = Math.min(-370, def.goalZ - 140);
+      const worldMaxZ = 90;
+      const worldLenZ = worldMaxZ - worldMinZ;
+      const worldCenterZ = (worldMaxZ + worldMinZ) * 0.5;
+      // Distant horizon plane (ocean / canopy / molten magma / glowing acid vat / glacial bay / cloud sea / castle moat)
       if (def.theme === 'toxic') {
         const slimeTex = this.textures.slime.clone();
         slimeTex.needsUpdate = true;
-        slimeTex.repeat.set(36, 46);
+        slimeTex.repeat.set(36, Math.max(46, Math.round(worldLenZ / 10)));
         const acidRiverMat = createPs1Material({
           map: slimeTex,
           color: 0xffffff,
@@ -1493,9 +2096,9 @@ export class BandicootEngine {
           emissiveIntensity: 1.0,
           roughness: 0.25,
         });
-        const acidSea = new THREE.Mesh(new THREE.PlaneGeometry(360, 460, 1, 1), acidRiverMat);
+        const acidSea = new THREE.Mesh(new THREE.PlaneGeometry(380, worldLenZ, 1, 1), acidRiverMat);
         acidSea.rotation.x = -Math.PI / 2;
-        acidSea.position.set(0, -3.4, -120);
+        acidSea.position.set(0, -3.4, worldCenterZ);
         acidSea.frustumCulled = false;
         this.worldGroup.add(acidSea);
       } else {
@@ -1508,25 +2111,47 @@ export class BandicootEngine {
                 ? 0x16801d
                 : def.theme === 'castle'
                   ? 0x120e24
-                  : 0xe64112;
+                  : def.theme === 'arctic'
+                    ? 0x1c78a8
+                    : def.theme === 'sky'
+                      ? 0xffd9c4
+                      : def.theme === 'crystal'
+                        ? 0x1a0c40
+                        : 0xe64112;
         const seaEmissive =
-          def.theme === 'volcano' ? 0x992004 : def.theme === 'machinery' ? 0x0d5912 : 0x000000;
+          def.theme === 'volcano'
+            ? 0x992004
+            : def.theme === 'machinery'
+              ? 0x0d5912
+              : def.theme === 'sky'
+                ? 0xc46b5c
+                : def.theme === 'crystal'
+                  ? 0x29106e
+                  : 0x000000;
         const seaEmissiveInt =
-          def.theme === 'volcano' ? 0.75 : def.theme === 'machinery' ? 0.85 : 0;
+          def.theme === 'volcano'
+            ? 0.75
+            : def.theme === 'machinery'
+              ? 0.85
+              : def.theme === 'sky'
+                ? 0.35
+                : def.theme === 'crystal'
+                  ? 0.45
+                  : 0;
         const seaMat = createPs1Material({
           color: seaColor,
-          roughness: 0.55,
+          roughness: def.theme === 'arctic' ? 0.26 : def.theme === 'sky' ? 0.92 : 0.55,
           emissive: seaEmissive,
           emissiveIntensity: seaEmissiveInt,
         });
-        const sea = new THREE.Mesh(new THREE.PlaneGeometry(360, 460, 1, 1), seaMat);
+        const sea = new THREE.Mesh(new THREE.PlaneGeometry(380, worldLenZ, 1, 1), seaMat);
         sea.rotation.x = -Math.PI / 2;
-        sea.position.set(0, -5.5, -140);
+        sea.position.set(0, -5.5, worldCenterZ);
         sea.frustumCulled = false;
         sea.receiveShadow = true;
         this.worldGroup.add(sea);
 
-        // Distant silhouette islands / industrial towers / gothic spires along perimeter
+        // Distant silhouette islands / industrial towers / glaciers / sunset cloud spires / gothic spires
         const hillMat = createPs1Material({
           color:
             def.theme === 'beach'
@@ -1537,7 +2162,13 @@ export class BandicootEngine {
                   ? 0x3b2b20
                   : def.theme === 'castle'
                     ? 0x2b2442
-                    : 0x2b1321,
+                    : def.theme === 'arctic'
+                      ? 0x5ca4cc
+                      : def.theme === 'sky'
+                        ? 0xd99e84
+                        : def.theme === 'crystal'
+                          ? 0x361f66
+                          : 0x2b1321,
           roughness: 0.9,
         });
         const peakMat = createPs1Material({
@@ -1550,7 +2181,13 @@ export class BandicootEngine {
                   ? 0x25cc2e
                   : def.theme === 'castle'
                     ? 0x9933ff
-                    : 0xff5a1f,
+                    : def.theme === 'arctic'
+                      ? 0xf2fcff
+                      : def.theme === 'sky'
+                        ? 0xffe4ad
+                        : def.theme === 'crystal'
+                          ? 0x45f2ff
+                          : 0xff5a1f,
           emissive:
             def.theme === 'volcano'
               ? 0x992004
@@ -1558,9 +2195,22 @@ export class BandicootEngine {
                 ? 0x0d5912
                 : def.theme === 'castle'
                   ? 0x3d1473
-                  : 0x000000,
+                  : def.theme === 'arctic'
+                    ? 0x2a7ea6
+                    : def.theme === 'sky'
+                      ? 0xb85e3a
+                      : def.theme === 'crystal'
+                        ? 0x1180a8
+                        : 0x000000,
           emissiveIntensity:
-            def.theme === 'volcano' || def.theme === 'machinery' || def.theme === 'castle' ? 0.6 : 0,
+            def.theme === 'volcano' ||
+            def.theme === 'machinery' ||
+            def.theme === 'castle' ||
+            def.theme === 'crystal'
+              ? 0.6
+              : def.theme === 'arctic' || def.theme === 'sky'
+                ? 0.28
+                : 0,
           roughness: 0.85,
         });
         let stageMinX = -10;
@@ -1571,12 +2221,14 @@ export class BandicootEngine {
           stageMaxX = Math.max(stageMaxX, plat.x + plat.w / 2 + ampX);
         }
 
-        for (let i = 0; i < 20; i++) {
+        const hillStep = def.goalZ < -420 ? 34 : 18;
+        const hillCount = Math.min(28, Math.max(20, Math.ceil((14 - (def.goalZ - 80)) / hillStep)));
+        for (let i = 0; i < hillCount; i++) {
           const side = i % 2 === 0 ? -1 : 1;
           const baseRadius = 13 + (i % 3) * 4;
           const baseH = 16 + (i % 4) * 5;
           const hx = side < 0 ? stageMinX - 24 - (i % 3) * 8 : stageMaxX + 24 + (i % 3) * 8;
-          const hz = 14 - i * 16;
+          const hz = 14 - i * hillStep;
           if (!isSceneryPositionClear(hx, hz, baseRadius + 2.5, def)) continue;
 
           const hill = new THREE.Mesh(new THREE.ConeGeometry(baseRadius, baseH, 5), hillMat);
@@ -1625,6 +2277,9 @@ export class BandicootEngine {
       cloverpad: this.textures.lilypad,
       log: this.textures.bark,
       redStair: this.textures.stone,
+      snow: this.textures.snow,
+      marble: this.textures.marble,
+      crystalSlab: this.textures.crystalSlab,
     };
 
     const steelTrimMat = createPs1Material({ color: 0xe6a117, roughness: 0.7 });
@@ -1635,50 +2290,216 @@ export class BandicootEngine {
     const logMossMat = createPs1Material({ map: this.textures.grass, color: 0x57b825, roughness: 0.85 });
     const logBarkMat = createPs1Material({ map: this.textures.bark, color: 0x9c5526, roughness: 0.9 });
 
+    const platformTexCache = new Map<string, THREE.Texture>();
+    const platformMatCache = new Map<string, THREE.MeshStandardMaterial>();
+
     for (const p of def.platforms) {
       const isClover = p.tint === 'cloverpad';
       const isLily = p.tint === 'lilypad';
       const isLog = p.tint === 'log';
       const isRedStair = p.tint === 'redStair';
+      const isSnow = p.tint === 'snow';
+      const isMarble = p.tint === 'marble';
+      const isCrystalSlab = p.tint === 'crystalSlab';
       const isHollow = p.kind === 'hollow';
       const isIce = p.kind === 'ice' || p.tint === 'icePlank';
       const isRoad = def.id === 'road-to-nowhere';
       const isRoadSandPlank = isRoad && p.tint === 'sand' && p.h < 1;
       const isRoadCliff = isRoad && p.tint === 'sand' && p.h >= 1;
       const isRoadCedarPlank = isRoad && p.tint === 'wood';
-      const baseTex =
-        isLily || isClover
-          ? this.textures.lilypad
-          : isRoadSandPlank
-            ? this.textures.creamPlank.clone()
-            : texByTint[p.tint ?? 'sand'].clone();
-      if (!isLily && !isClover) {
-        baseTex.needsUpdate = true;
-        baseTex.repeat.set(Math.max(1, Math.round(p.w / 2.2)), Math.max(1, Math.round(p.d / 2.2)));
+      const repX = Math.max(1, Math.round(p.w / 2.2));
+      const repY = Math.max(1, Math.round(p.d / 2.2));
+      const texKey = isLily || isClover
+        ? 'lilypad'
+        : isRoadSandPlank
+          ? `creamPlank:${repX}x${repY}`
+          : `${p.tint ?? 'sand'}:${repX}x${repY}`;
+      let baseTex = platformTexCache.get(texKey);
+      if (!baseTex) {
+        if (isLily || isClover) {
+          baseTex = this.textures.lilypad;
+        } else {
+          const srcTex = isRoadSandPlank ? this.textures.creamPlank : texByTint[p.tint ?? 'sand'];
+          baseTex = srcTex.clone();
+          baseTex.needsUpdate = true;
+          baseTex.repeat.set(repX, repY);
+        }
+        platformTexCache.set(texKey, baseTex);
       }
-      const mat = createPs1Material({
-        map: baseTex,
-        color: isRedStair ? 0xd94326 : isRoadCliff ? 0xf7f2e6 : isRoadCedarPlank ? 0xc95534 : 0xffffff,
-        emissive: isRedStair ? 0x3b0b04 : isIce ? 0x3d8db8 : isRoadCliff ? 0xb5afa0 : 0x000000,
-        emissiveIntensity: isRedStair ? 0.35 : isIce ? 0.26 : isRoadCliff ? 0.48 : 0,
-        roughness: isIce ? 0.24 : isLily || isClover ? 0.72 : 0.82,
-      });
+      const isSunset = def.id === 'ch3-level';
+      const isSunsetOct = isSunset && p.id.includes('oct');
+      const isSunsetBowl = isSunset && p.id.includes('bowl');
+      const matKey = `${texKey}:${isSunset ? 'sv' : ''}${isSunsetBowl ? 'b' : ''}${isRedStair ? 'r' : ''}${isIce ? 'i' : ''}${isSnow ? 's' : ''}${isMarble ? 'm' : ''}${isCrystalSlab ? 'c' : ''}${isRoadCliff ? 'rc' : ''}${isRoadCedarPlank ? 'rd' : ''}`;
+      let mat = platformMatCache.get(matKey);
+      if (!mat) {
+        mat = isSunsetBowl
+          ? createPs1Material({
+              color: 0x4d3017,
+              roughness: 0.72,
+              metalness: 0.24,
+            })
+          : createPs1Material({
+              map: baseTex,
+              color: isSunset
+                ? 0x7e8579
+                : isRedStair
+                  ? 0xd94326
+                  : isSnow
+                    ? 0xf4fbff
+                    : isMarble
+                      ? 0xfff8eb
+                      : isCrystalSlab
+                        ? 0xffffff
+                        : isRoadCliff
+                          ? 0xf7f2e6
+                          : isRoadCedarPlank
+                            ? 0xc95534
+                            : 0xffffff,
+              emissive: isRedStair
+                ? 0x3b0b04
+                : isIce
+                  ? 0x3d8db8
+                  : isSnow
+                    ? 0x397fa6
+                    : isMarble
+                      ? 0x6e3d1a
+                      : isCrystalSlab
+                        ? 0x1b0e4f
+                        : isRoadCliff
+                          ? 0xb5afa0
+                          : 0x000000,
+              emissiveIntensity: isRedStair
+                ? 0.35
+                : isIce
+                  ? 0.26
+                  : isSnow
+                    ? 0.22
+                    : isMarble
+                      ? 0.16
+                      : isCrystalSlab
+                        ? 0.34
+                        : isRoadCliff
+                          ? 0.48
+                          : 0,
+              roughness: isSunset ? 0.92 : isIce ? 0.22 : isCrystalSlab ? 0.32 : isSnow ? 0.52 : isMarble ? 0.38 : isLily || isClover ? 0.72 : 0.82,
+            });
+        platformMatCache.set(matKey, mat);
+      }
 
-      const segW = Math.max(1, Math.ceil(p.w / 3));
-      const segD = Math.max(1, Math.ceil(p.d / 3));
+      const segW = Math.min(3, Math.max(1, Math.ceil(p.w / 6)));
+      const segD = Math.min(3, Math.max(1, Math.ceil(p.d / 6)));
       const geo: THREE.BufferGeometry = isHollow
         ? new THREE.BufferGeometry()
-        : isClover
-          ? new THREE.CylinderGeometry(p.w * 0.22, p.w * 0.18, p.h * 0.9, 8)
-          : isLily
-            ? new THREE.CylinderGeometry(p.w * 0.54, p.w * 0.45, p.h, 10)
-            : new THREE.BoxGeometry(p.w, p.h, p.d, segW, 1, segD);
-      const mesh = new THREE.Mesh(geo, mat);
+        : isSunsetBowl
+          ? new THREE.CylinderGeometry(p.w * 0.56, p.w * 0.32, p.h, 8)
+          : isSunsetOct
+            ? new THREE.CylinderGeometry(p.w * 0.52, p.w * 0.46, p.h, 8)
+            : isClover
+              ? new THREE.CylinderGeometry(p.w * 0.22, p.w * 0.18, p.h * 0.9, 6)
+              : isLily
+                ? new THREE.CylinderGeometry(p.w * 0.52, p.w * 0.44, p.h, 10)
+                : new THREE.BoxGeometry(p.w, p.h, p.d, segW, 1, segD);
+      if (isLily) geo.scale(0.92, 1, 1.18);
+      if (!isHollow) padBoundingSphere(geo, 1.8);
+      const meshMat: THREE.Material | THREE.Material[] = isSunsetBowl
+        ? [
+            mat,
+            createPs1Material({
+              map: getPs1BrazierTopTexture(),
+              color: 0xe3cb5a,
+              emissive: 0x6b550a,
+              emissiveIntensity: 0.48,
+              roughness: 0.72,
+            }),
+            createPs1Material({ color: 0x202724, roughness: 0.88, metalness: 0.22 }),
+          ]
+        : mat;
+      const mesh = new THREE.Mesh(geo, meshMat);
       mesh.position.set(p.x, p.y, p.z);
       mesh.receiveShadow = !isHollow;
-      mesh.castShadow = !isHollow;
-      mesh.frustumCulled = false;
+      mesh.castShadow = !isHollow && (p.kind === 'moving' || p.kind === 'crumbling' || p.y > 0.8);
       this.worldGroup.add(mesh);
+
+      if (isSunset && isSunsetBowl) {
+        // Low-poly angled dark bronze rim lip hugging the saucer edge (clean single-piece silhouette)
+        const saucerRim = new THREE.Mesh(
+          new THREE.CylinderGeometry(p.w * 0.57, p.w * 0.53, 0.12, 8),
+          createPs1Material({ color: 0x633b19, roughness: 0.65, metalness: 0.25 }),
+        );
+        saucerRim.position.set(0, p.h * 0.5 - 0.08, 0);
+        mesh.add(saucerRim);
+      } else if (isSunset) {
+        const svTrimTex = this.textures.sunsetTrim.clone();
+        svTrimTex.needsUpdate = true;
+        svTrimTex.repeat.set(Math.max(1, Math.round(p.w / 2.2)), 1);
+        const svTrimMat = createPs1Material({
+          map: svTrimTex,
+          color: 0xc2a890,
+          roughness: 0.86,
+        });
+        const svMossMat = createPs1Material({
+          map: this.textures.grass,
+          color: 0x5ca82e,
+          roughness: 0.9,
+        });
+        const svStoneBaseMat = createPs1Material({
+          map: this.textures.stone,
+          color: 0x62695e,
+          roughness: 0.94,
+        });
+
+        if (isSunsetOct) {
+          // Octagonal floating pillar matching Crash 1 Sunset Vista reference photo!
+          const octBand = new THREE.Mesh(
+            new THREE.CylinderGeometry(p.w * 0.535, p.w * 0.5, 0.72, 8),
+            svTrimMat,
+          );
+          octBand.position.set(0, p.h * 0.5 - 0.52, 0);
+          mesh.add(octBand);
+
+          const octMoss = new THREE.Mesh(
+            new THREE.CylinderGeometry(p.w * 0.54, p.w * 0.52, 0.22, 8),
+            svMossMat,
+          );
+          octMoss.position.set(0, p.h * 0.5 - 0.08, 0);
+          mesh.add(octMoss);
+
+          const octBase = new THREE.Mesh(
+            new THREE.CylinderGeometry(p.w * 0.44, p.w * 0.24, 2.2, 8),
+            svStoneBaseMat,
+          );
+          octBase.position.set(0, -p.h * 0.5 - 1.05, 0);
+          mesh.add(octBase);
+        } else {
+          // Bright mossy green grass lip overhang along top front/back edge
+          const mossLip = new THREE.Mesh(
+            new THREE.BoxGeometry(p.w + 0.16, 0.26, p.d + 0.14),
+            svMossMat,
+          );
+          mossLip.position.set(0, p.h * 0.5 - 0.1, 0);
+          mossLip.receiveShadow = true;
+          mesh.add(mossLip);
+
+          // Muted terracotta Greek-key meander frieze band on front & back faces (zero neon orange!)
+          const trimBand = new THREE.Mesh(
+            new THREE.BoxGeometry(p.w + 0.1, 0.58, p.d + 0.08),
+            svTrimMat,
+          );
+          trimBand.position.set(0, p.h * 0.5 - 0.54, 0);
+          mesh.add(trimBand);
+
+          // Grounded weathered sandstone column/substructure under static ledges (never neon obsidian!)
+          if (p.kind !== 'moving' && p.kind !== 'crumbling') {
+            const subH = 12.0;
+            const sub = new THREE.Mesh(
+              new THREE.BoxGeometry(Math.max(1.2, p.w - 0.24), subH, Math.max(1.2, p.d - 0.24)),
+              svStoneBaseMat,
+            );
+            sub.position.set(0, -p.h * 0.5 - subH * 0.5 + 0.05, 0);
+            mesh.add(sub);
+          }
+        }
+      }
 
       if (isHollow) {
         // Real 3D open-center broken plank frame so clouds & abyss mist show right through the center hole!
@@ -1723,11 +2544,28 @@ export class BandicootEngine {
         rosette.position.set(0, p.h / 2 + 0.02, 0);
         mesh.add(rosette);
       } else if (isLily) {
-        const flower = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.06, 6), lilyCenterMat);
-        flower.position.set(0, p.h / 2 + 0.02, 0);
-        mesh.add(flower);
+        if (def.id === 'ch2-level') {
+          // Pointed golden-olive banana-leaf stem tail & central midrib ridge matching PS1 Upstream
+          const stemMat = createPs1Material({ color: 0x7e8a16, roughness: 0.78 });
+          const tail = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.38, 4), stemMat);
+          tail.rotation.x = Math.PI / 2;
+          tail.scale.set(1.0, 1.0, 0.32);
+          tail.position.set(0, p.h * 0.5 - 0.04, p.d * 0.56);
+          mesh.add(tail);
+
+          const rib = new THREE.Mesh(
+            new THREE.BoxGeometry(0.16, 0.06, p.d * 0.96),
+            createPs1Material({ color: 0x72d932, roughness: 0.7 }),
+          );
+          rib.position.set(0, p.h * 0.5 + 0.02, 0.06);
+          mesh.add(rib);
+        } else {
+          const flower = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.06, 6), lilyCenterMat);
+          flower.position.set(0, p.h / 2 + 0.02, 0);
+          mesh.add(flower);
+        }
       } else if (isLog) {
-        // Elevated arched mossy river log bridge with overhanging ferns & forest mushrooms
+        // Furrowed brown timber trunk + stubby side branches (arched moss + mushrooms on waterfall bridges)
         const isWfBridge = p.id === 'c2-wf1' || p.id === 'c2-is5';
         const archAmp = isWfBridge ? 0.56 : 0;
         const trunkGeo = new THREE.CylinderGeometry(p.h * 0.48, p.h * 0.50, p.d * 0.98, 10, isWfBridge ? 8 : 1);
@@ -1746,24 +2584,31 @@ export class BandicootEngine {
         trunk.receiveShadow = true;
         mesh.add(trunk);
 
-        const mossGeo = new THREE.BoxGeometry(p.w * 0.72, 0.12, p.d * 0.96, segW, 1, Math.max(segD, isWfBridge ? 8 : 1));
         if (isWfBridge) {
+          const mossGeo = new THREE.BoxGeometry(p.w * 0.72, 0.12, p.d * 0.96, segW, 1, Math.max(segD, 8));
           const mPos = mossGeo.attributes.position as THREE.BufferAttribute;
           for (let i = 0; i < mPos.count; i++) {
             const zNorm = mPos.getZ(i) / (p.d * 0.5);
             mPos.setY(i, mPos.getY(i) + Math.max(0, 1 - zNorm * zNorm) * archAmp);
           }
           mossGeo.computeVertexNormals();
+          const mossTop = new THREE.Mesh(mossGeo, logMossMat);
+          mossTop.position.set(0, p.h / 2 - 0.02, 0);
+          mossTop.receiveShadow = true;
+          mesh.add(mossTop);
+        } else {
+          // Subtle mossy edge tufts leaving the rough brown log grain clearly visible
+          for (const side of [-1, 1] as const) {
+            const tuft = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.1, p.d * 0.28), logMossMat);
+            tuft.position.set(side * (p.w * 0.34), p.h * 0.5 - 0.02, -side * p.d * 0.28);
+            mesh.add(tuft);
+          }
         }
-        const mossTop = new THREE.Mesh(mossGeo, logMossMat);
-        mossTop.position.set(0, p.h / 2 - 0.02, 0);
-        mossTop.receiveShadow = true;
-        mesh.add(mossTop);
 
         for (const side of [-1, 1] as const) {
-          const stub = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.15, 6), logBarkMat);
-          stub.position.set(side * (p.w * 0.5), 0.02, side * p.d * 0.22);
-          stub.rotation.z = -side * 1.18;
+          const stub = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.25, 6), logBarkMat);
+          stub.position.set(side * (p.w * 0.52), 0.02, side * p.d * 0.22);
+          stub.rotation.z = -side * 1.22;
           mesh.add(stub);
         }
 
@@ -1794,15 +2639,31 @@ export class BandicootEngine {
             mesh.add(frond);
           }
         }
-      } else if (def.id === 'ch2-level' && p.tint === 'grass') {
-        const isletBaseMat = createPs1Material({ map: this.textures.mudBank, color: 0x733b1d, roughness: 0.92 });
+      } else if (def.id === 'ch2-level' && (p.tint === 'grass' || (p.tint === 'stone' && p.kind !== 'rideFloor' && p.d <= 5.5))) {
+        const isStonePillar = p.tint === 'stone';
+        const pillarH = 2.45;
+        const isletBaseMat = createPs1Material({
+          map: isStonePillar ? this.textures.ruinBridge : this.textures.mudBank,
+          color: isStonePillar ? 0x9aa392 : 0x733b1d,
+          roughness: 0.92,
+        });
         const isletBase = new THREE.Mesh(
-          new THREE.BoxGeometry(Math.max(0.4, p.w - 0.16), 1.15, Math.max(0.4, p.d - 0.16), segW, 1, segD),
+          new THREE.BoxGeometry(Math.max(0.4, p.w - 0.14), pillarH, Math.max(0.4, p.d - 0.14), segW, 1, segD),
           isletBaseMat,
         );
-        isletBase.position.set(0, -p.h / 2 - 0.52, 0);
+        isletBase.position.set(0, -p.h / 2 - pillarH * 0.5 + 0.05, 0);
         isletBase.frustumCulled = false;
         mesh.add(isletBase);
+
+        if (isStonePillar) {
+          const mossCap = new THREE.Mesh(
+            new THREE.BoxGeometry(p.w + 0.08, 0.18, p.d + 0.08),
+            logMossMat,
+          );
+          mossCap.position.set(0, p.h / 2 - 0.06, 0);
+          mossCap.receiveShadow = true;
+          mesh.add(mossCap);
+        }
       } else if (p.tint === 'sand' && p.w >= 5.5 && def.id !== 'road-to-nowhere') {
         const bankMat = createPs1Material({ map: this.textures.grass, color: 0x82cc3b, roughness: 0.9 });
         const bankDirtMat = createPs1Material({ map: this.textures.dirtCliff, color: 0xc28a5e, roughness: 0.94 });
@@ -1834,7 +2695,12 @@ export class BandicootEngine {
         lowerRail.position.set(0, -p.h / 2 + 0.04, 0);
         lowerRail.frustumCulled = false;
         mesh.add(lowerRail);
-      } else if (p.tint === 'steel' && p.w >= 3.8 && def.id !== 'stormy-ascent') {
+      } else if (
+        p.tint === 'steel' &&
+        p.w >= 3.8 &&
+        def.id !== 'stormy-ascent' &&
+        def.id !== 'side-shadow-keep'
+      ) {
         // Golden industrial catwalk bumper rails on steel grates
         for (const s of [-1, 1] as const) {
           const rail = new THREE.Mesh(
@@ -1847,9 +2713,23 @@ export class BandicootEngine {
         }
       }
 
-      // Authentic stratified dirt/stone canyon pit walls & overhanging grass skirts (omitted on river stage & bright misty Road to Nowhere)
-      if (def.kind !== 'boss' && def.id !== 'ch2-level' && def.id !== 'road-to-nowhere' && p.kind !== 'moving' && p.kind !== 'switchBridge' && p.kind !== 'bridge') {
-        const isSide2dSlab = def.id === 'stormy-ascent' || (p.w > p.d && Math.abs(p.z) > 70);
+      // Authentic stratified dirt/stone canyon pit walls & overhanging grass skirts (omitted on river, Road to Nowhere, and bespoke arctic/sky/crystal biomes)
+      if (
+        def.kind !== 'boss' &&
+        def.id !== 'ch2-level' &&
+        def.id !== 'ch3-level' &&
+        def.id !== 'road-to-nowhere' &&
+        def.theme !== 'arctic' &&
+        def.theme !== 'sky' &&
+        def.theme !== 'crystal' &&
+        p.kind !== 'moving' &&
+        p.kind !== 'switchBridge' &&
+        p.kind !== 'bridge'
+      ) {
+        const isSide2dSlab =
+          def.id === 'stormy-ascent' ||
+          def.id === 'side-shadow-keep' ||
+          (p.w > p.d && Math.abs(p.z) > 70);
         attachCanyonPlatformVisuals(mesh, p, def.theme, this.textures, isSide2dSlab);
       }
 
@@ -1868,6 +2748,152 @@ export class BandicootEngine {
         this.worldGroup.add(ghostMesh);
       }
 
+      const activeRideObstacles: ActiveRideObstacle[] = [];
+      if (p.kind === 'driftLeaf') {
+        // Distinct ribbed emerald river banana leaf with glowing golden chevron spine indicating diagonal glide
+        const rvx = p.rideVecX ?? 0;
+        const rvz = p.rideVecZ ?? -1;
+        const dirYaw = Math.atan2(rvx, rvz);
+        const leafRim = new THREE.Mesh(
+          new THREE.CylinderGeometry(p.w * 0.54, p.w * 0.46, p.h * 0.6, 10),
+          createPs1Material({ color: 0x3ec948, emissive: 0x16591a, emissiveIntensity: 0.3, roughness: 0.65 }),
+        );
+        leafRim.scale.set(0.92, 1, 1.18);
+        leafRim.position.y = -0.02;
+        mesh.add(leafRim);
+
+        const arrowMat = createPs1Material({ color: 0xd9f542, emissive: 0x5c8008, emissiveIntensity: 0.45, roughness: 0.48 });
+        const arrowGroup = new THREE.Group();
+        arrowGroup.rotation.y = dirYaw;
+        const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 1.8), arrowMat);
+        shaft.position.set(0, p.h * 0.5 + 0.05, -0.15);
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.48, 0.72, 3), arrowMat);
+        tip.rotation.x = Math.PI / 2;
+        tip.scale.set(1, 1, 0.35);
+        tip.position.set(0, p.h * 0.5 + 0.06, 0.95);
+        arrowGroup.add(shaft, tip);
+        mesh.add(arrowGroup);
+
+        // Soft glowing water ripples marking diagonal glide direction
+        const dotMat = createPs1Material({ color: 0x9ef78a, emissive: 0x268516, emissiveIntensity: 0.45, transparent: true, opacity: 0.45 });
+        const dotGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.06, 6);
+        for (let di = 1; di <= 5; di++) {
+          const t = di / 6;
+          const dot = new THREE.Mesh(dotGeo, dotMat);
+          dot.position.set(p.x + rvx * t, p.y + 0.02, p.z + rvz * t);
+          this.worldGroup.add(dot);
+        }
+      } else if (p.kind === 'rideFloor') {
+        // Giant ancient river barge deck with glowing golden chevron trim & side bumper rails
+        const railMat = createPs1Material({ color: 0xffc830, emissive: 0x995e00, emissiveIntensity: 0.48, roughness: 0.42 });
+        const stripMat = createPs1Material({ color: 0x3ef0ff, emissive: 0x0b7b99, emissiveIntensity: 0.72, roughness: 0.3 });
+        for (const sx of [-1, 1] as const) {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.38, p.d + 0.2), railMat);
+          rail.position.set(sx * (p.w * 0.5 - 0.21), p.h * 0.5 + 0.14, 0);
+          mesh.add(rail);
+        }
+        const chev = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.35, 3), stripMat);
+        chev.rotation.x = -Math.PI / 2;
+        chev.position.set(0, p.h * 0.5 + 0.05, -p.d * 0.28);
+        mesh.add(chev);
+
+        // Build distinct color-coded 3D obstacle shapes positioned along the barge's forward travel path
+        const topY = p.y + p.h * 0.5;
+        const rvx = p.rideVecX ?? 0;
+        const rvz = p.rideVecZ ?? -1;
+        const rideLen = Math.max(0.001, Math.hypot(rvx, rvz));
+        const ux = rvx / rideLen;
+        const uz = rvz / rideLen;
+
+        for (const obs of p.rideObstacles ?? []) {
+          const ox = p.x + ux * obs.dist + obs.laneX;
+          const oz = p.z + uz * obs.dist;
+          const grp = new THREE.Group();
+          grp.position.set(ox, topY, oz);
+
+          if (obs.shape === 'dodge') {
+            const wallMat = createPs1Material({
+              map: this.textures.stone,
+              color: obs.color ?? 0xe8482e,
+              emissive: 0x701509,
+              emissiveIntensity: 0.42,
+              roughness: 0.52,
+            });
+            const body = new THREE.Mesh(new THREE.BoxGeometry(obs.w, obs.h, obs.d), wallMat);
+            body.position.y = obs.h * 0.5;
+            const cap = new THREE.Mesh(
+              new THREE.BoxGeometry(obs.w + 0.3, 0.38, obs.d + 0.24),
+              railMat,
+            );
+            cap.position.y = obs.h + 0.12;
+            const stripe = new THREE.Mesh(
+              new THREE.BoxGeometry(obs.w * 0.88, 0.36, obs.d + 0.08),
+              createPs1Material({ color: 0xffd147, emissive: 0xa66200, emissiveIntensity: 0.55 }),
+            );
+            stripe.position.y = obs.h * 0.55;
+            grp.add(body, cap, stripe);
+          } else if (obs.shape === 'jump') {
+            const barMat = createPs1Material({
+              color: obs.color ?? 0xffc824,
+              emissive: 0xa86400,
+              emissiveIntensity: 0.55,
+              roughness: 0.36,
+            });
+            const postMat = createPs1Material({ color: 0x5c4228, roughness: 0.82 });
+            const beam = new THREE.Mesh(new THREE.BoxGeometry(obs.w, obs.h * 0.65, obs.d), barMat);
+            beam.position.y = obs.h * 0.65;
+            for (const sx of [-1, 1] as const) {
+              const post = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, obs.h + 0.4, 6), postMat);
+              post.position.set(sx * (obs.w * 0.5 - 0.32), (obs.h + 0.4) * 0.5, 0);
+              grp.add(post);
+            }
+            const hazardChevron = new THREE.Mesh(new THREE.BoxGeometry(obs.w - 0.6, 0.22, obs.d + 0.08), createPs1Material({ color: 0xff3b2f, emissive: 0x801008, emissiveIntensity: 0.5 }));
+            hazardChevron.position.y = obs.h * 0.72;
+            grp.add(beam, hazardChevron);
+          } else {
+            // 'spin': translucent faceted crystal smash barrier — spin to shatter!
+            const crysMat = createPs1Material({
+              color: obs.color ?? 0x35e6ff,
+              emissive: obs.color ?? 0x1680b8,
+              emissiveIntensity: 0.68,
+              transparent: true,
+              opacity: 0.82,
+              roughness: 0.18,
+            });
+            const shards = Math.max(4, Math.floor(obs.w / 1.55));
+            const shardGeo = new THREE.OctahedronGeometry(0.85, 0);
+            for (let si = 0; si < shards; si++) {
+              const t = shards === 1 ? 0.5 : si / (shards - 1);
+              const shard = new THREE.Mesh(shardGeo, crysMat);
+              shard.scale.set(1.05, obs.h * 0.62, 0.68);
+              shard.position.set(-obs.w * 0.44 + t * obs.w * 0.88, obs.h * 0.52, 0);
+              shard.rotation.y = (si % 2) * 0.55;
+              grp.add(shard);
+            }
+            const band = new THREE.Mesh(
+              new THREE.BoxGeometry(obs.w, 0.24, obs.d * 0.85),
+              createPs1Material({ color: 0xffffff, emissive: 0x62f2ff, emissiveIntensity: 0.75 }),
+            );
+            band.position.y = obs.h * 0.5;
+            grp.add(band);
+          }
+
+          this.worldGroup.add(grp);
+          activeRideObstacles.push({
+            shape: obs.shape,
+            mesh: grp,
+            x: ox,
+            baseY: topY,
+            z: oz,
+            w: obs.w,
+            h: obs.h,
+            d: obs.d,
+            color: obs.color ?? 0x35e6ff,
+            smashed: false,
+          });
+        }
+      }
+
       this.platforms.push({
         def: p,
         mesh,
@@ -1881,13 +2907,60 @@ export class BandicootEngine {
         prevZ: p.z,
         crumbleState: 'idle',
         crumbleTimer: 0,
+        rideTriggered: false,
+        rideProgress: 0,
+        rideFinished: false,
+        rideObstacles: activeRideObstacles,
       });
     }
 
+    const preArchCount = this.worldGroup.children.length;
     if (def.kind !== 'boss') {
       this.buildStageArchitecture(def);
     }
     decorateStageWorld(def, this.textures, this.worldGroup);
+
+    // Collect foreground decoration/wall cutout candidates for unobstructed 2D side-view camera sightlines
+    if (def.cameraZones?.some((z) => z.mode === 'side2d')) {
+      const boxTmp = new THREE.Box3();
+      const registerCandidate = (obj: THREE.Object3D) => {
+        if (obj.name === 'ps1EnvDeco') {
+          for (const child of obj.children) {
+            boxTmp.setFromObject(child);
+            if (isFinite(boxTmp.max.y) && boxTmp.max.y > -2 && boxTmp.max.z - boxTmp.min.z < 18) {
+              this.cutoutCandidates.push({
+                obj: child,
+                x: (boxTmp.min.x + boxTmp.max.x) * 0.5,
+                z: (boxTmp.min.z + boxTmp.max.z) * 0.5,
+                topY: boxTmp.max.y,
+              });
+            }
+          }
+          return;
+        }
+        if (obj instanceof THREE.Mesh) {
+          boxTmp.setFromObject(obj);
+          const spanZ = boxTmp.max.z - boxTmp.min.z;
+          const height = boxTmp.max.y - boxTmp.min.y;
+          if (height >= 2.2 && spanZ < 30 && isFinite(boxTmp.max.y)) {
+            this.cutoutCandidates.push({
+              obj,
+              x: (boxTmp.min.x + boxTmp.max.x) * 0.5,
+              z: (boxTmp.min.z + boxTmp.max.z) * 0.5,
+              topY: boxTmp.max.y,
+            });
+          }
+        }
+      };
+      for (let ci = preArchCount; ci < this.worldGroup.children.length; ci++) {
+        registerCandidate(this.worldGroup.children[ci]);
+      }
+    }
+
+    if (def.kind === 'platformer') {
+      this.buildCorridorSectorBuckets(def, preArchCount);
+      this.updateCorridorSectorCulling();
+    }
 
     // Crates
     for (const c of def.crates) {
@@ -1952,18 +3025,89 @@ export class BandicootEngine {
       });
     }
 
-    // Bonus Round Character Tokens (Tawna / N. Brio / Dr. Neo Cortex)
+    // Bonus Round Character Tokens (Tawna / N. Brio / Dr. Neo Cortex) — housed inside glowing '?' crates!
     for (const tok of def.bonusTokens ?? []) {
       const alreadyGot = this.collectedBonusTokenIds.has(tok.id);
       const mesh = createBonusTokenModel(tok.kind);
       mesh.position.set(tok.x, tok.y, tok.z);
-      mesh.visible = !alreadyGot;
+      mesh.visible = false; // stays hidden inside the token crate until smashed open!
       this.worldGroup.add(mesh);
-      this.bonusTokens.push({
+
+      // Snap token crate flush onto supporting platform right underneath tok.x/tok.z
+      let platTopY = tok.y - 0.9;
+      let foundPlat = false;
+      let bestTop = -Infinity;
+      for (const p of def.platforms) {
+        if (Math.abs(tok.x - p.x) <= p.w * 0.5 + 0.35 && Math.abs(tok.z - p.z) <= p.d * 0.5 + 0.35) {
+          const top = p.y + p.h * 0.5;
+          if (top <= tok.y + 1.0 && top > bestTop) {
+            bestTop = top;
+            foundPlat = true;
+          }
+        }
+      }
+      if (foundPlat) platTopY = bestTop;
+
+      const activeTok: ActiveBonusToken = {
         def: tok,
         mesh,
         collected: alreadyGot,
-      });
+        released: false,
+        x: tok.x,
+        y: platTopY + 1.0,
+        z: tok.z,
+        popElapsed: 0,
+        popDuration: 0.45,
+        popStartX: tok.x,
+        popStartY: platTopY + 0.55,
+        popStartZ: tok.z,
+        popTargetX: tok.x,
+        popTargetY: platTopY + 1.15,
+        popTargetZ: tok.z,
+        popPeak: 2.05,
+        pickupDelay: 0.42,
+      };
+      this.bonusTokens.push(activeTok);
+
+      if (!alreadyGot) {
+        const crateDef: CrateDef = {
+          id: `tokcrate-${tok.id}`,
+          kind: 'wumpa',
+          x: tok.x,
+          y: platTopY,
+          z: tok.z,
+        };
+        const crateMesh = createCrateModel('wumpa', this.textures);
+        crateMesh.position.set(crateDef.x, crateDef.y, crateDef.z);
+        // Subtle tinted rim halo identifying which bonus character token hides inside this crate
+        const glowHex = tok.kind === 'tawna' ? 0xff70b8 : tok.kind === 'brio' ? 0x4be374 : 0xffe242;
+        const rimGlow = new THREE.Mesh(
+          new THREE.BoxGeometry(1.16, 1.16, 1.16),
+          new THREE.MeshBasicMaterial({
+            color: glowHex,
+            transparent: true,
+            opacity: 0.24,
+            wireframe: true,
+          }),
+        );
+        rimGlow.position.y = 0.55;
+        crateMesh.add(rimGlow);
+        this.worldGroup.add(crateMesh);
+        this.crates.push({
+          def: crateDef,
+          mesh: crateMesh,
+          broken: false,
+          tntActive: false,
+          tntTimer: TNT_FUSE_SECONDS,
+          tntTickAccum: 0,
+          bounceAnim: 0,
+          bounceDuration: 0.22,
+          bounceAmp: 0.14,
+          breakAnim: 0,
+          bonusTokenRef: activeTok,
+          skipCrateCount: true,
+        });
+      }
     }
 
     // Environment Props
@@ -2017,6 +3161,17 @@ export class BandicootEngine {
 
       this.worldGroup.add(portal);
       this.goalPortal = portal;
+
+      if (isTimeTrialStageType(def)) {
+        const swPos = getStopwatchSpawnPosition(def);
+        this.stopwatchPos.set(swPos.x, swPos.y, swPos.z);
+        const sw = createStopwatchModel();
+        sw.position.copy(this.stopwatchPos);
+        sw.scale.setScalar(0.72);
+        sw.visible = this.timeTrialEligible && !this.stopwatchCollected;
+        this.worldGroup.add(sw);
+        this.stopwatchGroup = sw;
+      }
     }
 
     // Bespoke Boss Arena Environment + Opening Cutscene Setup
@@ -2123,6 +3278,209 @@ export class BandicootEngine {
       this.bossShockwaveMesh.position.y = 0.25;
       this.bossShockwaveMesh.visible = false;
       this.worldGroup.add(this.bossShockwaveMesh);
+    }
+  }
+
+  private buildCorridorSectorBuckets(def: StageDef, preArchCount: number): void {
+    this.sectorBuckets.clear();
+    this.lastSectorCenter = Number.NaN;
+    const isSide2d =
+      def.cameraZones?.some((z) => z.mode === 'side2d') ||
+      Math.abs((def.goalX ?? 0) - def.spawn.x) > Math.abs(def.goalZ - def.spawn.z) * 1.15;
+    this.sectorAxis = isSide2d ? 'x' : 'z';
+
+    const boxTmp = new THREE.Box3();
+    const registerObj = (obj: THREE.Object3D) => {
+      if (obj.name === 'ps1EnvDeco') {
+        for (const child of obj.children) {
+          registerObj(child);
+        }
+        return;
+      }
+      boxTmp.setFromObject(obj);
+      if (boxTmp.isEmpty()) return;
+      const span =
+        this.sectorAxis === 'x'
+          ? boxTmp.max.x - boxTmp.min.x
+          : boxTmp.max.z - boxTmp.min.z;
+      // Always keep huge sky/water/floor spans permanently visible
+      if (!Number.isFinite(span) || span > 46) return;
+      const centerCoord =
+        this.sectorAxis === 'x'
+          ? (boxTmp.min.x + boxTmp.max.x) * 0.5
+          : (boxTmp.min.z + boxTmp.max.z) * 0.5;
+      const secIdx = getCorridorSectorIndex(centerCoord);
+      let list = this.sectorBuckets.get(secIdx);
+      if (!list) {
+        list = [];
+        this.sectorBuckets.set(secIdx, list);
+      }
+      list.push(obj);
+    };
+
+    for (let i = preArchCount; i < this.worldGroup.children.length; i++) {
+      registerObj(this.worldGroup.children[i]);
+    }
+  }
+
+  private updateCorridorSectorCulling(): void {
+    if (this.sectorBuckets.size === 0 || this.stage.kind !== 'platformer') return;
+    const coord = this.sectorAxis === 'x' ? this.playerPos.x : this.playerPos.z;
+    const centerSector = getCorridorSectorIndex(coord);
+    if (centerSector === this.lastSectorCenter) return;
+    this.lastSectorCenter = centerSector;
+
+    const goalOffset =
+      this.sectorAxis === 'x'
+        ? (this.stage.goalX ?? 0) - this.stage.spawn.x
+        : this.stage.goalZ - this.stage.spawn.z;
+
+    for (const [secIdx, objs] of this.sectorBuckets) {
+      const visible = isSectorIndexVisible(
+        secIdx,
+        centerSector,
+        goalOffset,
+        this.perfProfile.sectorBackRadius,
+        this.perfProfile.sectorFrontRadius,
+      );
+      for (let i = 0; i < objs.length; i++) {
+        const obj = objs[i];
+        obj.userData.sectorCulled = !visible;
+        if (!visible) {
+          obj.visible = false;
+        } else if (!this.activeHiddenCutouts.has(obj)) {
+          obj.visible = true;
+        }
+      }
+    }
+  }
+
+  public activateTimeTrial(silent = false, forceUnlock = false): void {
+    if (!isTimeTrialStageType(this.stage) || this.timeTrialActive) return;
+    if (!forceUnlock && !this.timeTrialEligible) return;
+    if (forceUnlock) {
+      this.timeTrialEligible = true;
+    }
+    this.timeTrialActive = true;
+    this.timeTrialClockSeconds = 0;
+    this.timeTrialFreezeRemaining = 0;
+    this.timeTrialCompleted = false;
+    this.stopwatchCollected = true;
+    if (this.stopwatchGroup) {
+      this.stopwatchGroup.visible = false;
+    }
+
+    // Disable checkpoints during Time Trial
+    this.checkpointReached = false;
+    this.checkpointPos.set(this.stage.spawn.x, this.stage.spawn.y, this.stage.spawn.z);
+    this.invisibleCheckpointTriggered = true;
+
+    const bonusMap = assignTimeTrialCrateBonuses(
+      this.crates
+        .filter((c) => !c.broken && !c.bonusTokenRef && c.def.kind !== 'checkpoint')
+        .map((c) => c.def),
+    );
+
+    for (const c of this.crates) {
+      if (c.broken) continue;
+      if (c.def.kind === 'checkpoint') {
+        c.broken = true;
+        c.mesh.visible = false;
+        c.skipCrateCount = true;
+        continue;
+      }
+      if (c.bonusTokenRef) continue;
+      const bonus = bonusMap.get(c.def.id) ?? 0;
+      if (bonus > 0) {
+        c.timeBonusSeconds = bonus;
+        const core = c.mesh.getObjectByName('crateCore') as THREE.Mesh | undefined;
+        if (core) {
+          core.material = this.timeCrateMats[bonus - 1];
+        }
+        for (const ch of c.mesh.children) {
+          if (ch.name === 'crateRail' && ch instanceof THREE.Mesh) {
+            ch.material = this.timeCrateRailMat;
+          }
+        }
+        const gem = c.mesh.getObjectByName('floatingGem');
+        if (gem) {
+          gem.visible = false;
+        }
+      }
+    }
+
+    if (!silent) {
+      this.audio.playStopwatchStart();
+      this.spawnBurst(this.stopwatchPos.x, this.stopwatchPos.y, this.stopwatchPos.z, 20, 0xffe640);
+      this.spawnBurst(this.stopwatchPos.x, this.stopwatchPos.y + 0.3, this.stopwatchPos.z, 12, 0x72c8ff);
+      this.addTrauma(0.2);
+    }
+    this.emitHud();
+  }
+
+  public restartTimeTrial(): void {
+    if (!this.timeTrialEligible) return;
+    const savedLives = this.livesCount;
+    const savedFruits = this.fruitsCount;
+    this.startStage(this.stage.id, true);
+    this.livesCount = savedLives;
+    this.fruitsCount = savedFruits;
+    this.activateTimeTrial(true);
+    this.audio.playStopwatchStart();
+    this.emitHud();
+  }
+
+  private updateHeroGroundShadow(): void {
+    if (this.playerDeadTimer > 0) return;
+    const extraBlocks: Array<{ x: number; y: number; z: number; radius: number }> = [];
+    for (const b of this.brioBlocks) {
+      if (b.landed && b.life > 0.15) {
+        extraBlocks.push({ x: b.x, y: b.h, z: b.z, radius: b.w * 0.5 + 0.16 });
+      }
+    }
+    if (this.stage.kind === 'boss' && this.bossKind === 'pinstripe') {
+      for (const box of PINSTRIPE_COVER_BOXES) {
+        extraBlocks.push({
+          x: box.x,
+          y: box.y + box.hh,
+          z: box.z,
+          radius: Math.max(box.hw, box.hd) + 0.16,
+        });
+      }
+    }
+    const res = solveGroundShadow({
+      playerX: this.playerPos.x,
+      playerY: this.playerPos.y,
+      playerZ: this.playerPos.z,
+      stageId: this.stage.id,
+      platforms: this.platforms.map((p) => ({
+        id: p.def.id,
+        kind: p.def.kind,
+        active: p.active && p.crumbleState !== 'fallen',
+        curX: p.curX,
+        curY: p.curY,
+        curZ: p.curZ,
+        w: p.def.w,
+        h: p.def.h,
+        d: p.def.d,
+      })),
+      crates: this.crates.map((c) => ({
+        x: c.def.x,
+        y: c.def.y,
+        z: c.def.z,
+        broken: c.broken,
+      })),
+      extraBlocks,
+      onRopeGrounded: this.onRopeGrounded,
+    });
+    this.heroShadow.visible = res.visible;
+    if (res.visible) {
+      this.heroShadow.position.set(this.playerPos.x, res.y, this.playerPos.z);
+      this.heroShadow.scale.setScalar(res.scale);
+      const mat = this.heroShadow.material;
+      if (mat instanceof THREE.MeshBasicMaterial) {
+        mat.opacity = res.opacity;
+      }
     }
   }
 
@@ -2240,34 +3598,6 @@ export class BandicootEngine {
     pitFloor.frustumCulled = false;
     this.worldGroup.add(pitFloor);
 
-    // Warm arched stone window alcoves along major castle landings (properly layered back-to-front!)
-    const alcoveSpots: Array<{ x: number; y: number }> = [];
-    for (const p of def.platforms) {
-      if (p.kind !== 'moving' && p.kind !== 'crumbling' && p.w >= 5.2) {
-        alcoveSpots.push({ x: p.x, y: p.y + p.h * 0.5 });
-      }
-    }
-    for (const al of alcoveSpots) {
-      const recess = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.3, 0.25), darkInteriorMat);
-      recess.position.set(al.x, al.y + 1.7, -1.46);
-      this.worldGroup.add(recess);
-
-      const warmCore = new THREE.Mesh(new THREE.BoxGeometry(1.65, 2.25, 0.16), glowMat);
-      warmCore.position.set(al.x, al.y + 1.45, -1.32);
-      this.worldGroup.add(warmCore);
-
-      for (const sx of [-1.45, 1.45] as const) {
-        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 3.4, 0.42), trimStoneMat);
-        pillar.position.set(al.x + sx, al.y + 1.7, -1.30);
-        this.worldGroup.add(pillar);
-      }
-      const archTop = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.56, 0.48), trimStoneMat);
-      archTop.position.set(al.x, al.y + 3.55, -1.28);
-      this.worldGroup.add(archTop);
-      const archCrown = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.45, 0.46), trimStoneMat);
-      archCrown.position.set(al.x, al.y + 4.0, -1.28);
-      this.worldGroup.add(archCrown);
-    }
 
     const ironRailMat = createPs1Material({ color: 0x262b30, roughness: 0.52, metalness: 0.42 });
     const spikeSlotMat = createPs1Material({
@@ -2361,29 +3691,194 @@ export class BandicootEngine {
     this.stormRainGroup = rainGroup;
   }
 
+  private buildSunsetVistaArchitecture(def: StageDef): void {
+    // Authentic Crash 1 Sunset Vista: calm weathered olive-grey sandstone ruins & open fiery sunset vistas
+    // revealing Cortex's smoking castle silhouette, drifting blimp & warm golden-olive jungle valley below!
+    const reliefTex = this.textures.aztecRelief.clone();
+    reliefTex.needsUpdate = true;
+    reliefTex.wrapS = THREE.RepeatWrapping;
+    reliefTex.wrapT = THREE.RepeatWrapping;
+    reliefTex.repeat.set(2, 3);
+
+    const templeWallMat = createPs1Material({
+      map: reliefTex,
+      color: 0x8a8f82,
+      roughness: 0.92,
+    });
+    const stoneTrimMat = createPs1Material({
+      map: this.textures.stone,
+      color: 0x737a6d,
+      roughness: 0.9,
+    });
+    const meanderTex = this.textures.sunsetTrim.clone();
+    meanderTex.needsUpdate = true;
+    meanderTex.repeat.set(4, 1);
+    const meanderMat = createPs1Material({
+      map: meanderTex,
+      color: 0xbda38e,
+      roughness: 0.86,
+    });
+    const mossMat = createPs1Material({
+      map: this.textures.grass,
+      color: 0x5aa62c,
+      roughness: 0.9,
+    });
+    const darkRecessMat = createPs1Material({
+      color: 0x161414,
+      roughness: 0.98,
+    });
+
+    const startX = -30;
+    const endX = Math.max(200, (def.goalX ?? 412) + 45);
+    const skySpanW = endX - startX + 80;
+
+    // 1. Panoramic fiery sunset sky backdrop tiled cleanly so Cortex's smoking castle & blimp appear clearly in open vistas
+    const skyTex = this.textures.sunsetSky.clone();
+    skyTex.needsUpdate = true;
+    skyTex.magFilter = THREE.LinearFilter;
+    skyTex.minFilter = THREE.LinearFilter;
+    skyTex.wrapS = THREE.RepeatWrapping;
+    skyTex.wrapT = THREE.ClampToEdgeWrapping;
+    skyTex.repeat.set(Math.max(5, Math.round(skySpanW / 68)), 1);
+    const skyMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(skySpanW, 82),
+      new THREE.MeshBasicMaterial({
+        map: skyTex,
+        fog: false,
+      }),
+    );
+    skyMesh.position.set((startX + endX) * 0.5, 24.0, -34.0);
+    skyMesh.frustumCulled = false;
+    this.worldGroup.add(skyMesh);
+
+    // 2. Warm golden-olive jungle valley canopy floor deep below (NOT neon molten lava!)
+    const valleyFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(skySpanW + 60, 72),
+      createPs1Material({
+        map: this.textures.grass,
+        color: 0x5b5c26,
+        emissive: 0x3b2408,
+        emissiveIntensity: 0.25,
+        roughness: 0.95,
+      }),
+    );
+    valleyFloor.rotation.x = -Math.PI / 2;
+    valleyFloor.position.set((startX + endX) * 0.5, -13.5, -14.0);
+    valleyFloor.frustumCulled = false;
+    this.worldGroup.add(valleyFloor);
+
+    // Distant warm amber-lit misty jungle tree ridges rising gently along the valley
+    const ridgeMat = createPs1Material({
+      color: 0x6e591f,
+      emissive: 0x382008,
+      emissiveIntensity: 0.28,
+      roughness: 0.92,
+    });
+    for (let x = startX; x < endX; x += 26) {
+      const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(6.5 + (Math.abs(x) % 4), 0), ridgeMat);
+      puff.scale.set(1.6, 0.72, 0.9);
+      puff.position.set(x, -9.2 + ((x * 13) % 5) * 0.6, -21.0 - (Math.abs(x) % 6));
+      this.worldGroup.add(puff);
+    }
+
+    // 3. Separate architectural weathered Aztec ruin bays behind key stretches — LEAVING WIDE OPEN SUNSET SKY VISTAS between them!
+    const ruinBays = [
+      { x0: -6, x1: 16, baseY: -3, h: 17 },    // Starting temple courtyard bay
+      { x0: 42, x1: 66, baseY: 0, h: 14 },     // Synced Z-Slab Set #1 backing wall
+      { x0: 110, x1: 120, baseY: 3, h: 14 },   // Mid fire causeway ruin tower
+      { x0: 184, x1: 196, baseY: 13, h: 15 },  // Checkpoint 1 temple tower
+      { x0: 250, x1: 262, baseY: 18, h: 14 },  // Checkpoint 2 archway bay
+      { x0: 262, x1: 284, baseY: 19, h: 14 },  // Synced Z-Slab Set #2 backing wall
+      { x0: 325, x1: 337, baseY: 28, h: 14 },  // Checkpoint 3 tower
+      { x0: 404, x1: 424, baseY: 33, h: 17 },  // Summit goal temple sanctuary
+    ];
+    for (const bay of ruinBays) {
+      const w = bay.x1 - bay.x0;
+      const cx = (bay.x0 + bay.x1) * 0.5;
+      const wall = new THREE.Mesh(
+        new THREE.BoxGeometry(w, bay.h, 2.0),
+        templeWallMat,
+      );
+      wall.position.set(cx, bay.baseY + bay.h * 0.5, -3.2);
+      wall.receiveShadow = true;
+      wall.frustumCulled = false;
+      this.worldGroup.add(wall);
+
+      // Muted Greek-key meander frieze near top roofline (never floating across empty sky!)
+      const band = new THREE.Mesh(new THREE.BoxGeometry(w + 0.25, 0.72, 2.2), meanderMat);
+      band.position.set(cx, bay.baseY + bay.h - 1.15, -3.15);
+      this.worldGroup.add(band);
+
+      // Mossy overhanging cornice cap
+      const cornice = new THREE.Mesh(new THREE.BoxGeometry(w + 0.45, 0.65, 2.35), stoneTrimMat);
+      cornice.position.set(cx, bay.baseY + bay.h + 0.25, -3.1);
+      const mossCap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.55, 0.28, 2.45), mossMat);
+      mossCap.position.set(cx, bay.baseY + bay.h + 0.62, -3.05);
+      this.worldGroup.add(cornice, mossCap);
+
+      // Stepped corner battlements
+      for (const sx of [-1, 1] as const) {
+        const merlon = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.5, 2.0), stoneTrimMat);
+        merlon.position.set(cx + sx * (w * 0.5 - 1.2), bay.baseY + bay.h + 1.3, -3.1);
+        this.worldGroup.add(merlon);
+      }
+    }
+
+    // 4. Flush recessed sandstone alcoves tucked cleanly behind every synced Z-extending slab
+    for (const p of def.platforms) {
+      if (p.kind === 'moving' && p.moveAxis === 'z') {
+        const frameW = p.w + 0.6;
+        const frameH = p.h + 0.55;
+        const recess = new THREE.Mesh(
+          new THREE.BoxGeometry(p.w + 0.15, p.h + 0.15, 0.24),
+          darkRecessMat,
+        );
+        recess.position.set(p.x, p.y, -2.05);
+        this.worldGroup.add(recess);
+
+        for (const sy of [-1, 1] as const) {
+          const lintel = new THREE.Mesh(
+            new THREE.BoxGeometry(frameW, 0.3, 0.36),
+            stoneTrimMat,
+          );
+          lintel.position.set(p.x, p.y + sy * (frameH * 0.5), -1.96);
+          this.worldGroup.add(lintel);
+        }
+        for (const sx of [-1, 1] as const) {
+          const jamb = new THREE.Mesh(
+            new THREE.BoxGeometry(0.28, frameH, 0.34),
+            stoneTrimMat,
+          );
+          jamb.position.set(p.x + sx * (frameW * 0.5 - 0.12), p.y, -1.96);
+          this.worldGroup.add(jamb);
+        }
+      }
+    }
+  }
+
   private buildUpTheCreekArchitecture(def: StageDef): void {
-    // Deep forest canopy horizon & dramatic stepped waterfall jungle river matching PS1 Up the Creek
-    this.scene.background = new THREE.Color(0x0c281c);
-    this.scene.fog = new THREE.Fog(0x0c281c, 32, 94);
+    // Deep enclosed jungle river gorge & dark ink-emerald rapids matching PS1 Upstream
+    this.scene.background = new THREE.Color(0x05140e);
+    this.scene.fog = new THREE.Fog(0x05140e, 24, 64);
 
     this.textures.riverWater.repeat.set(1, 1);
     const riverMat = createPs1Material({
       map: this.textures.riverWater,
       color: 0xffffff,
-      emissive: 0x031a1f,
-      emissiveIntensity: 0.25,
-      roughness: 0.42,
+      emissive: 0x02120d,
+      emissiveIntensity: 0.22,
+      roughness: 0.45,
     });
     this.textures.shoreFoam.repeat.set(1, 1);
     const shoreFoamMat = createPs1Material({
       map: this.textures.shoreFoam,
       color: 0xffffff,
-      emissive: 0x226878,
+      emissive: 0x1d5f6e,
       emissiveIntensity: 0.35,
-      roughness: 0.38,
+      roughness: 0.36,
     });
     this.textures.mudBank.repeat.set(1, 1);
-    const mudMat = createPs1Material({ map: this.textures.mudBank, color: 0xa04d22, roughness: 0.92 });
+    const mudMat = createPs1Material({ map: this.textures.mudBank, color: 0xa64e20, roughness: 0.92 });
     const bankGrassMat = createPs1Material({ map: this.textures.grass, color: 0x3b8a28, roughness: 0.9 });
     const fernMat = createPs1Material({ map: this.textures.frond, roughness: 0.78, side: THREE.DoubleSide });
     const pinkLeafMat = createPs1Material({ color: 0xd9387a, emissive: 0x3b081d, emissiveIntensity: 0.25, side: THREE.DoubleSide });
@@ -2393,7 +3888,7 @@ export class BandicootEngine {
     const tiers = [
       { zStart: 18, zEnd: -57.2, waterY: 1.05 },
       { zStart: -59.2, zEnd: -150.6, waterY: -0.92 },
-      { zStart: -152.6, zEnd: -292, waterY: -2.42 },
+      { zStart: -152.6, zEnd: Math.min(-292, def.goalZ - 48), waterY: -2.42 },
     ];
 
     for (const tier of tiers) {
@@ -2414,31 +3909,31 @@ export class BandicootEngine {
       this.worldGroup.add(riverMesh);
 
       for (const side of [-1, 1] as const) {
-        const foamGeo = new THREE.PlaneGeometry(1.75, len, 2, segZ);
+        const foamGeo = new THREE.PlaneGeometry(2.65, len, 3, segZ);
         foamGeo.rotateX(-Math.PI / 2);
         const fPos = foamGeo.attributes.position as THREE.BufferAttribute;
         const fUv = foamGeo.attributes.uv as THREE.BufferAttribute;
         for (let i = 0; i < fPos.count; i++) {
           const wz = fPos.getZ(i) + centerZ;
-          const wave = Math.sin(wz * 0.055 + side * 0.7) * 0.95;
+          const wave = Math.sin(wz * 0.065 + side * 0.7) * 1.05;
           fPos.setX(i, fPos.getX(i) + wave);
           const uX = side < 0 ? 1 - fUv.getX(i) : fUv.getX(i);
           fUv.setXY(i, uX, fUv.getY(i) * (len / 8.2));
         }
         foamGeo.computeVertexNormals();
         const foamMesh = new THREE.Mesh(foamGeo, shoreFoamMat);
-        foamMesh.position.set(side * 8.6, tier.waterY + 0.015, centerZ);
+        foamMesh.position.set(side * 8.1, tier.waterY + 0.015, centerZ);
         foamMesh.frustumCulled = false;
         this.worldGroup.add(foamMesh);
 
-        const mudGeo = new THREE.PlaneGeometry(5.6, len, 2, segZ);
+        const mudGeo = new THREE.PlaneGeometry(5.8, len, 2, segZ);
         mudGeo.rotateX(-Math.PI / 2);
         mudGeo.rotateZ(side * 0.52);
         const mPos = mudGeo.attributes.position as THREE.BufferAttribute;
         const mUv = mudGeo.attributes.uv as THREE.BufferAttribute;
         for (let i = 0; i < mPos.count; i++) {
           const wz = mPos.getZ(i) + centerZ;
-          const wave = Math.sin(wz * 0.055 + side * 0.7) * 0.95;
+          const wave = Math.sin(wz * 0.065 + side * 0.7) * 1.05;
           mPos.setX(i, mPos.getX(i) + wave);
           mUv.setXY(i, mUv.getX(i) * 4.0, mUv.getY(i) * (len / 9.2));
         }
@@ -2449,8 +3944,8 @@ export class BandicootEngine {
         mudSlope.receiveShadow = true;
         this.worldGroup.add(mudSlope);
 
-        const bankTop = new THREE.Mesh(new THREE.BoxGeometry(8.8, 1.8, len, 1, 1, 8), bankGrassMat);
-        bankTop.position.set(side * 17.5, tier.waterY + 1.67, centerZ);
+        const bankTop = new THREE.Mesh(new THREE.BoxGeometry(11.0, 2.8, len, 1, 1, 8), bankGrassMat);
+        bankTop.position.set(side * 18.2, tier.waterY + 2.15, centerZ);
         bankTop.frustumCulled = false;
         this.worldGroup.add(bankTop);
       }
@@ -2486,19 +3981,30 @@ export class BandicootEngine {
       const mainCurtain = new THREE.Mesh(new THREE.PlaneGeometry(21.4, dropH * 1.45, 5, 4), waterfallCurtainMat);
       mainCurtain.position.set(0, midY, wf.wfZ - 0.5);
       mainCurtain.rotation.x = -0.34;
-      mainCurtain.frustumCulled = false;
       this.worldGroup.add(mainCurtain);
 
       // Upper crest lip & roaring plunge-pool foam shelf below
       const crestLip = new THREE.Mesh(new THREE.BoxGeometry(20.6, 0.32, 1.8, 4, 1, 1), splashFoamMat);
       crestLip.position.set(0, wf.topY - 0.04, wf.wfZ + 0.9);
-      crestLip.frustumCulled = false;
       this.worldGroup.add(crestLip);
 
       const plungeFoam = new THREE.Mesh(new THREE.BoxGeometry(21.6, 0.42, 4.2, 5, 1, 2), splashFoamMat);
       plungeFoam.position.set(0, wf.botY + 0.1, wf.wfZ - 2.3);
-      plungeFoam.frustumCulled = false;
       this.worldGroup.add(plungeFoam);
+
+      // Translucent sunlit mist cloud sheet hovering over the plunge pool
+      const mistMat = createPs1Material({
+        color: 0xe6fbff,
+        emissive: 0x62d9eb,
+        emissiveIntensity: 0.42,
+        transparent: true,
+        opacity: 0.44,
+        side: THREE.DoubleSide,
+      });
+      const mistSheet = new THREE.Mesh(new THREE.PlaneGeometry(20.2, 2.2), mistMat);
+      mistSheet.position.set(0, wf.botY + 1.05, wf.wfZ - 2.1);
+      mistSheet.rotation.x = -0.22;
+      this.worldGroup.add(mistSheet);
 
       for (let bp = -8; bp <= 8; bp += 2) {
         const mound = new THREE.Mesh(new THREE.DodecahedronGeometry(0.88, 0), splashFoamMat);
@@ -2517,9 +4023,39 @@ export class BandicootEngine {
         chute.position.set(side * 8.4, midY + 1.15, wf.wfZ - 0.2);
         chute.rotation.y = -side * (Math.PI * 0.42);
         chute.rotation.z = side * 0.14;
-        chute.frustumCulled = false;
         this.worldGroup.add(chute);
       }
+    }
+
+    // Moss-draped high temple stone archways framing the Up The Creek river gorge + shimmering current streaks
+    const templeArchMat = createPs1Material({ map: this.textures.stone, color: 0x627359, roughness: 0.9 });
+    const archTrimMat = createPs1Material({ map: this.textures.grass, color: 0x458f2b, roughness: 0.88 });
+    const currentStreakMat = createPs1Material({
+      color: 0xaef7ff,
+      emissive: 0x2ca9c9,
+      emissiveIntensity: 0.36,
+      transparent: true,
+      opacity: 0.52,
+    });
+    for (const az of [-22, -112, -214] as const) {
+      const wy = getCreekRiverSurfaceY(az);
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(24.8, 1.55, 2.2), templeArchMat);
+      lintel.position.set(0, wy + 8.4, az);
+      const mossTop = new THREE.Mesh(new THREE.BoxGeometry(25.2, 0.55, 2.4), archTrimMat);
+      mossTop.position.set(0, wy + 9.25, az);
+      this.worldGroup.add(lintel, mossTop);
+      for (const side of [-1, 1] as const) {
+        const pier = new THREE.Mesh(new THREE.BoxGeometry(2.1, 8.6, 2.2), templeArchMat);
+        pier.position.set(side * 11.4, wy + 4.3, az);
+        this.worldGroup.add(pier);
+      }
+    }
+    for (let z = 4; z >= def.goalZ - 16; z -= 14) {
+      const wy = getCreekRiverSurfaceY(z);
+      const streak = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 6.4), currentStreakMat);
+      streak.rotation.x = -Math.PI / 2;
+      streak.position.set(((Math.abs(z) % 28 === 0) ? -1 : 1) * 3.8, wy + 0.03, z);
+      this.worldGroup.add(streak);
     }
 
     // Overhanging left-bank magenta/pink tropical foliage + right-bank wide banana-palm ferns scaled to each river terrace
@@ -2844,6 +4380,47 @@ export class BandicootEngine {
     }
   }
 
+  private buildCrystalCavernArchitecture(def: StageDef): void {
+    const magentaShardMat = createPs1Material({
+      color: 0xff52dc,
+      emissive: 0xa61692,
+      emissiveIntensity: 0.72,
+      roughness: 0.3,
+    });
+    const cyanShardMat = createPs1Material({
+      color: 0x45f2ff,
+      emissive: 0x1278a8,
+      emissiveIntensity: 0.72,
+      roughness: 0.3,
+    });
+
+    const maxX = Math.max(160, (def.goalX ?? 148) + 26);
+
+    // Glowing subterranean crystal clusters spanning the cavern depth
+    for (let x = -12; x <= maxX; x += 16) {
+      const approxY = Math.min(14.5, Math.max(0, (x / maxX) * 14.5));
+      const shardA = new THREE.Mesh(new THREE.ConeGeometry(1.4, 7.2, 5), x % 32 === 0 ? magentaShardMat : cyanShardMat);
+      shardA.position.set(x - 1.2, approxY + 1.0, -13.5);
+      shardA.rotation.z = 0.22;
+      const shardB = new THREE.Mesh(new THREE.ConeGeometry(1.1, 5.4, 5), x % 32 === 0 ? cyanShardMat : magentaShardMat);
+      shardB.position.set(x + 1.8, approxY + 0.4, -14.5);
+      shardB.rotation.z = -0.28;
+      this.worldGroup.add(shardA, shardB);
+    }
+
+    // Distant luminous cavern floor below with tiled geode rock
+    const floorTex = this.textures.crystalRock.clone();
+    floorTex.needsUpdate = true;
+    floorTex.repeat.set(Math.max(12, Math.round((maxX + 120) / 8)), 10);
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(maxX + 120, 90),
+      createPs1Material({ map: floorTex, color: 0x997aff, emissive: 0x1f0a4d, emissiveIntensity: 0.45, roughness: 0.65 }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(maxX * 0.5, -12, -8);
+    this.worldGroup.add(floor);
+  }
+
   private buildStageArchitecture(def: StageDef): void {
     if (def.id === 'stormy-ascent') {
       this.buildStormyAscentArchitecture(def);
@@ -2857,36 +4434,60 @@ export class BandicootEngine {
       this.buildUpTheCreekArchitecture(def);
       return;
     }
-    const camZone = def.cameraZones?.find((z) => z.mode === 'side2d');
-    const turnZ = camZone?.corridorZ ?? -86;
-    const dir2d = camZone?.dir2d ?? 1;
-    const goalX = def.goalX ?? 0;
-
-    const sec1Plats = def.platforms.filter((p) => p.z > turnZ + 4 && Math.abs(p.x) < 18);
-    const sec3Plats = def.platforms.filter((p) => p.z <= turnZ + 4 && Math.abs(p.x - goalX) < 18);
-
-    const s1MinX = sec1Plats.reduce((m, p) => Math.min(m, p.x - p.w / 2), -4.5);
-    const s1MaxX = sec1Plats.reduce((m, p) => Math.max(m, p.x + p.w / 2), 4.5);
-    const s3MinX = sec3Plats.reduce((m, p) => Math.min(m, p.x - p.w / 2), goalX - 4.5);
-    const s3MaxX = sec3Plats.reduce((m, p) => Math.max(m, p.x + p.w / 2), goalX + 4.5);
-
-    const isIndoor = def.theme === 'toxic' || def.theme === 'machinery' || def.theme === 'castle';
+    if (def.id === 'side-shadow-keep') {
+      this.buildCrystalCavernArchitecture(def);
+      return;
+    }
+    if (def.id === 'ch3-level') {
+      this.buildSunsetVistaArchitecture(def);
+      return;
+    }
+    if (def.theme === 'sky') {
+      // Open golden-pink sunset cloud citadel: keep sides wide open so floating clouds & sunset sky shine through!
+      const skyTurnZ = def.cameraZones?.find((z) => z.mode === 'side2d')?.corridorZ ?? -174;
+      const cloudMat = createPs1Material({
+        color: 0xffe4d1,
+        emissive: 0xc26e5c,
+        emissiveIntensity: 0.34,
+        roughness: 0.9,
+      });
+      for (let z = 12; z >= def.goalZ - 32; z -= 24) {
+        if (Math.abs(z - skyTurnZ) < 16) continue;
+        for (const side of [-1, 1] as const) {
+          const puff = new THREE.Mesh(
+            new THREE.BoxGeometry(11 + (Math.abs(z) % 5), 2.4, 14),
+            cloudMat,
+          );
+          puff.position.set(
+            (z < skyTurnZ ? (def.goalX ?? 0) : 0) + side * (16 + (Math.abs(z) % 7)),
+            -2.8 + Math.sin(z * 0.12) * 1.1,
+            z,
+          );
+          this.worldGroup.add(puff);
+        }
+      }
+      return;
+    }
+    const side2dZones = (def.cameraZones ?? [])
+      .filter((z) => z.mode === 'side2d')
+      .sort((a, b) => (b.corridorZ ?? -86) - (a.corridorZ ?? -86));
+    const isIndoor = def.theme === 'toxic' || def.theme === 'machinery' || def.theme === 'castle' || def.theme === 'crystal';
     const isToxic = def.theme === 'toxic';
     const wallMargin = isIndoor ? 2.4 : 3.2;
     const minWallX = isIndoor ? 7.6 : 8.6;
-    const wL1 = Math.min(-minWallX, s1MinX - wallMargin);
-    const wR1 = Math.max(minWallX, s1MaxX + wallMargin);
-    const wL3 = Math.min(goalX - minWallX, s3MinX - wallMargin);
-    const wR3 = Math.max(goalX + minWallX, s3MaxX + wallMargin);
 
     const wallTex = (
       def.theme === 'toxic'
         ? this.textures.toxicWall
         : def.theme === 'machinery'
           ? this.textures.rustedWall
-          : def.theme === 'volcano' || def.theme === 'castle'
-            ? this.textures.obsidian
-            : this.textures.stone
+          : def.theme === 'arctic'
+            ? this.textures.glacierWall
+            : def.theme === 'crystal'
+              ? this.textures.crystalRock
+              : def.theme === 'volcano' || def.theme === 'castle'
+                ? this.textures.obsidian
+                : this.textures.stone
     ).clone();
     wallTex.needsUpdate = true;
     wallTex.repeat.set(3, 2);
@@ -2900,10 +4501,14 @@ export class BandicootEngine {
             ? 0x738564
             : def.theme === 'castle'
               ? 0x453a66
-              : def.theme === 'volcano'
-                ? 0x3b2420
-                : 0xffffff,
-      roughness: 0.88,
+              : def.theme === 'arctic'
+                ? 0xb8ebff
+                : def.theme === 'crystal'
+                  ? 0x3b2a6e
+                  : def.theme === 'volcano'
+                    ? 0x3b2420
+                    : 0xffffff,
+      roughness: def.theme === 'arctic' ? 0.38 : 0.88,
     });
     const trimMat = createPs1Material({
       color:
@@ -2915,9 +4520,13 @@ export class BandicootEngine {
               ? 0x9933ff
               : def.theme === 'machinery'
                 ? 0xe6a117
-                : def.theme === 'ruins'
-                  ? 0xe6c15a
-                  : 0x2d8a3e,
+                : def.theme === 'arctic'
+                  ? 0x80ecff
+                  : def.theme === 'crystal'
+                    ? 0xff49d8
+                    : def.theme === 'ruins'
+                      ? 0xe6c15a
+                      : 0x2d8a3e,
       emissive:
         def.theme === 'toxic'
           ? 0x18a808
@@ -2925,8 +4534,20 @@ export class BandicootEngine {
             ? 0xb82200
             : def.theme === 'castle'
               ? 0x4b1288
-              : 0x000000,
-      emissiveIntensity: def.theme === 'toxic' || def.theme === 'volcano' || def.theme === 'castle' ? 0.78 : 0,
+              : def.theme === 'arctic'
+                ? 0x1f82a8
+                : def.theme === 'crystal'
+                  ? 0x9c1284
+                  : 0x000000,
+      emissiveIntensity:
+        def.theme === 'toxic' ||
+        def.theme === 'volcano' ||
+        def.theme === 'castle' ||
+        def.theme === 'crystal'
+          ? 0.78
+          : def.theme === 'arctic'
+            ? 0.32
+            : 0,
       roughness: 0.75,
     });
     const roofMat = createPs1Material({
@@ -2934,76 +4555,114 @@ export class BandicootEngine {
       color: 0x1a2621,
       roughness: 0.86,
     });
-    const segLen = 14;
+    const segLen = def.goalZ < -420 ? 22 : 14;
     const wallH = isToxic ? 11.4 : isIndoor ? 8.8 : 6.4;
     let wallSeq = 0;
+
+    const grassCapMat =
+      def.theme === 'beach' || def.theme === 'ruins'
+        ? createPs1Material({ map: this.textures.grass, roughness: 0.88 })
+        : null;
+
+    const isMachinery = def.theme === 'machinery';
+    const isCastle = def.theme === 'castle';
+    const furnaceGlowMat = isMachinery
+      ? createPs1Material({ color: 0xff922b, emissive: 0xd9480f, emissiveIntensity: 0.92, roughness: 0.4 })
+      : null;
+    const steamPipeMat = isMachinery
+      ? createPs1Material({ map: this.textures.steel, color: 0x6c757d, roughness: 0.52, metalness: 0.45 })
+      : null;
+    const acidVatGlassMat = isToxic
+      ? createPs1Material({
+          color: 0x51ff2e,
+          emissive: 0x1ee614,
+          emissiveIntensity: 0.9,
+          transparent: true,
+          opacity: 0.86,
+          roughness: 0.25,
+        })
+      : null;
+    const torchFlameMat = isCastle
+      ? createPs1Material({ color: 0xffb733, emissive: 0xff6b00, emissiveIntensity: 1.0, roughness: 0.3 })
+      : null;
+    const lancetGlowMat = isCastle
+      ? createPs1Material({ color: 0x8f5bff, emissive: 0x5218cc, emissiveIntensity: 0.78, roughness: 0.4 })
+      : null;
 
     const addWallSegment = (wx: number, wy: number, wz: number, bw: number, bh: number, bd: number) => {
       wallSeq += 1;
       const heightVar = isIndoor ? 0 : ((wallSeq % 3) - 1) * 1.45;
       const effH = Math.max(4.4, bh + heightVar);
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(bw, effH, bd, 1, 1, 2), wallMat);
+      // Clean solid corridor wall geometry (no holes in the walls across any level)
+      const wallGeo = new THREE.BoxGeometry(bw, effH, bd, 1, 1, 1);
+      padBoundingSphere(wallGeo, 2.0);
+      const wall = new THREE.Mesh(wallGeo, wallMat);
       wall.position.set(wx, wy + heightVar * 0.45, wz);
       wall.receiveShadow = true;
-      wall.frustumCulled = false;
       this.worldGroup.add(wall);
 
-      if (def.theme === 'beach' || def.theme === 'ruins') {
-        const cap = new THREE.Mesh(
-          new THREE.BoxGeometry(bw + 0.7, 0.9, bd + 0.35),
-          createPs1Material({ map: this.textures.grass, roughness: 0.88 }),
-        );
+      if (grassCapMat) {
+        const capGeo = new THREE.BoxGeometry(bw + 0.7, 0.9, bd + 0.35);
+        padBoundingSphere(capGeo, 2.0);
+        const cap = new THREE.Mesh(capGeo, grassCapMat);
         cap.position.set(wx, wall.position.y + effH / 2 + 0.3, wz);
-        cap.frustumCulled = false;
         this.worldGroup.add(cap);
       } else {
-        const ledge = new THREE.Mesh(
-          new THREE.BoxGeometry(bw + 0.3, 0.42, bd + 0.1),
-          trimMat,
-        );
+        const ledgeGeo = new THREE.BoxGeometry(bw + 0.3, 0.42, bd + 0.1);
+        padBoundingSphere(ledgeGeo, 2.0);
+        const ledge = new THREE.Mesh(ledgeGeo, trimMat);
         ledge.position.set(wx, wall.position.y + (isToxic ? -1.4 : effH * 0.24), wz);
-        ledge.frustumCulled = false;
         this.worldGroup.add(ledge);
+      }
+
+      const inwardSign = wx < 0 ? 1 : -1;
+      const alongZ = bd > bw;
+
+      // Bespoke PS1 architectural reliefs on Heavy Machinery, Toxic Waste, and Cortex Castle walls
+      if (isMachinery && furnaceGlowMat && steamPipeMat && alongZ) {
+        const faceX = wx + inwardSign * (bw * 0.5 + 0.08);
+        if (wallSeq % 2 === 0) {
+          const ventFrame = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.6, 3.2), roofMat);
+          ventFrame.position.set(faceX, wy - 0.15, wz);
+          const furnaceCore = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.9, 2.4), furnaceGlowMat);
+          furnaceCore.position.set(faceX + inwardSign * 0.04, wy - 0.15, wz);
+          this.worldGroup.add(ventFrame, furnaceCore);
+        }
+        const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, effH, 6), steamPipeMat);
+        riser.position.set(faceX + inwardSign * 0.2, wall.position.y, wz + bd * 0.36);
+        this.worldGroup.add(riser);
+      } else if (isToxic && acidVatGlassMat && alongZ && wallSeq % 2 === 1) {
+        const faceX = wx + inwardSign * (bw * 0.5 + 0.55);
+        const vat = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 3.8, 8), acidVatGlassMat);
+        vat.position.set(faceX, wy + 0.4, wz);
+        const vatCapTop = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 0.36, 8), roofMat);
+        vatCapTop.position.set(faceX, wy + 2.35, wz);
+        const vatCapBot = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 0.36, 8), roofMat);
+        vatCapBot.position.set(faceX, wy - 1.55, wz);
+        this.worldGroup.add(vat, vatCapTop, vatCapBot);
+      } else if (isCastle && torchFlameMat && lancetGlowMat && alongZ) {
+        const faceX = wx + inwardSign * (bw * 0.5 + 0.08);
+        // Gothic lancet stained-violet window slit
+        const windowSlit = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.1, 0.78), lancetGlowMat);
+        windowSlit.position.set(faceX, wall.position.y + 1.15, wz);
+        this.worldGroup.add(windowSlit);
+        // Iron wall sconce + flickering orange torch flame
+        if (wallSeq % 2 === 0) {
+          const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.65, 0.22), roofMat);
+          bracket.position.set(faceX + inwardSign * 0.2, wall.position.y - 0.15, wz + bd * 0.25);
+          const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), torchFlameMat);
+          flame.scale.set(0.85, 1.45, 0.85);
+          flame.position.set(faceX + inwardSign * 0.32, wall.position.y + 0.42, wz + bd * 0.25);
+          this.worldGroup.add(bracket, flame);
+        }
+        // Crenellated obsidian battlement merlon crowning the wall segment
+        const merlon = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.35, 1.05, bd * 0.46), wallMat);
+        merlon.position.set(wx, wall.position.y + effH * 0.5 + 0.5, wz);
+        this.worldGroup.add(merlon);
       }
     };
 
-    const corridorBackZ = turnZ - 5.0;
-    const corridorFrontZ = turnZ + 4.6;
-
-    // Pure black bottomless pit void floors directly beneath the walkable paths (placed above sea/acidSea so pit gaps drop into pure black nowhere!)
     const voidY = isToxic ? -3.15 : -4.4;
-    const voidW1 = isToxic ? Math.max(7.2, s1MaxX - s1MinX + 0.4) : Math.max(8, wR1 - wL1);
-    const s1SpanZ = 10 - corridorBackZ;
-    const voidSec1 = new THREE.Mesh(
-      new THREE.PlaneGeometry(voidW1, s1SpanZ),
-      this.pitVoidMat,
-    );
-    voidSec1.rotation.x = -Math.PI / 2;
-    voidSec1.position.set(isToxic ? 0 : (wL1 + wR1) * 0.5, voidY, (10 + corridorBackZ) * 0.5);
-    voidSec1.frustumCulled = false;
-    this.worldGroup.add(voidSec1);
-
-    const voidXMin = Math.min(wL1, wL3);
-    const voidXMax = Math.max(wR1, wR3);
-    const voidSec2 = new THREE.Mesh(
-      new THREE.PlaneGeometry(Math.max(12, voidXMax - voidXMin), isToxic ? 4.4 : corridorFrontZ - corridorBackZ),
-      this.pitVoidMat,
-    );
-    voidSec2.rotation.x = -Math.PI / 2;
-    voidSec2.position.set((voidXMin + voidXMax) * 0.5, voidY, turnZ);
-    voidSec2.frustumCulled = false;
-    this.worldGroup.add(voidSec2);
-
-    const s3EndZ = def.goalZ - 14;
-    const voidW3 = isToxic ? Math.max(7.2, s3MaxX - s3MinX + 0.4) : Math.max(8, wR3 - wL3);
-    const voidSec3 = new THREE.Mesh(
-      new THREE.PlaneGeometry(voidW3, Math.max(10, corridorBackZ - s3EndZ)),
-      this.pitVoidMat,
-    );
-    voidSec3.rotation.x = -Math.PI / 2;
-    voidSec3.position.set(isToxic ? goalX : (wL3 + wR3) * 0.5, voidY, (corridorBackZ + s3EndZ) * 0.5);
-    voidSec3.frustumCulled = false;
-    this.worldGroup.add(voidSec3);
 
     const placeWallRunZ = (wx: number, zStart: number, zEnd: number, wy: number, bh: number) => {
       const total = zStart - zEnd;
@@ -3027,85 +4686,138 @@ export class BandicootEngine {
       }
     };
 
-    // Section 1 Walls (-Z corridor centered at x = 0): open doorway on exit side at corridorFrontZ, closed outer wall to corridorBackZ
-    placeWallRunZ(wL1, 5, dir2d < 0 ? corridorFrontZ : corridorBackZ, 1.2, wallH);
-    placeWallRunZ(wR1, 5, dir2d > 0 ? corridorFrontZ : corridorBackZ, 1.2, wallH);
-    if (isToxic) {
-      const s1RoofEnd = corridorFrontZ;
-      const count = Math.max(1, Math.ceil((5 - s1RoofEnd) / segLen));
-      const pieceD = (5 - s1RoofEnd) / count;
-      const spanX = wR1 - wL1 + 2.4;
-      const cx = (wL1 + wR1) * 0.5;
-      for (let i = 0; i < count; i++) {
-        const z = 5 - (i + 0.5) * pieceD;
-        const ceiling = new THREE.Mesh(new THREE.BoxGeometry(spanX, 0.9, pieceD + 0.08, 2, 1, 2), roofMat);
-        ceiling.position.set(cx, 8.6, z);
-        ceiling.frustumCulled = false;
-        this.worldGroup.add(ceiling);
-
-        const rib = new THREE.Mesh(new THREE.BoxGeometry(spanX, 0.75, 1.15), wallMat);
-        rib.position.set(cx, 7.8, z);
-        rib.frustumCulled = false;
-        this.worldGroup.add(rib);
-
-        const lightBar = new THREE.Mesh(new THREE.BoxGeometry(spanX * 0.42, 0.22, 0.45), trimMat);
-        lightBar.position.set(cx, 7.38, z);
-        lightBar.frustumCulled = false;
-        this.worldGroup.add(lightBar);
-      }
+    // Build each Z-corridor segment and its 2D turn independently so multi-turn stages never have walls slicing across paths
+    interface SegBounds {
+      zStart: number;
+      zEnd: number;
+      centerX: number;
+      minX: number;
+      maxX: number;
+      wL: number;
+      wR: number;
     }
 
-    // Section 2 (2D Trench Back Wall strictly stops before Section 3 doorway so it never blocks Section 3 or overlaps 3D side walls)
-    const backXMin = dir2d > 0 ? wL1 - 0.9 : wR3 - 0.9;
-    const backXMax = dir2d > 0 ? wL3 + 0.9 : wR1 + 0.9;
-    placeWallRunX(backXMin, backXMax, corridorBackZ, 2.2, wallH);
-    if (isToxic) {
-      const hoodMinX = Math.min(wL1, wL3);
-      const hoodMaxX = Math.max(wR1, wR3);
-      const hSpan = hoodMaxX - hoodMinX;
-      const hCount = Math.max(1, Math.ceil(hSpan / segLen));
-      const pieceW = hSpan / hCount;
-      for (let i = 0; i < hCount; i++) {
-        const x = hoodMinX + (i + 0.5) * pieceW;
-        // Overhead tunnel hood shifted toward back wall (z <= turnZ + 1.4) keeping 2D camera view clear!
-        const hood = new THREE.Mesh(new THREE.BoxGeometry(pieceW + 0.08, 0.9, 6.4), roofMat);
-        hood.position.set(x, 9.2, turnZ - 1.8);
-        hood.frustumCulled = false;
-        this.worldGroup.add(hood);
+    const segBounds: SegBounds[] = [];
+    for (let si = 0; si <= side2dZones.length; si++) {
+      const prevZone = si > 0 ? side2dZones[si - 1] : null;
+      const nextZone = si < side2dZones.length ? side2dZones[si] : null;
+      const zStart = prevZone ? (prevZone.corridorZ ?? -86) - 5.0 : 5;
+      const zEnd = nextZone ? (nextZone.corridorZ ?? -86) + 4.6 : def.goalZ - 12;
 
-        const lightBar = new THREE.Mesh(new THREE.BoxGeometry(Math.min(4.2, pieceW * 0.5), 0.22, 0.45), trimMat);
-        lightBar.position.set(x, 8.7, turnZ - 0.6);
-        lightBar.frustumCulled = false;
-        this.worldGroup.add(lightBar);
-      }
+      const segPlats = def.platforms.filter((p) => p.z <= zStart + 1.5 && p.z >= zEnd - 1.5);
+      const minX = segPlats.reduce((m, p) => Math.min(m, p.x - p.w / 2), si === 0 ? -4.5 : (def.goalX ?? 0) - 4.5);
+      const maxX = segPlats.reduce((m, p) => Math.max(m, p.x + p.w / 2), si === 0 ? 4.5 : (def.goalX ?? 0) + 4.5);
+      const centerX = segPlats.length > 0 ? (minX + maxX) * 0.5 : (si === 0 ? 0 : (def.goalX ?? 0));
+      const wL = Math.min(centerX - minWallX, minX - wallMargin);
+      const wR = Math.max(centerX + minWallX, maxX + wallMargin);
+      segBounds.push({ zStart, zEnd, centerX, minX, maxX, wL, wR });
     }
 
-    // Section 3 Walls (-Z corridor centered at goalX): inner side starts cleanly at corridorBackZ, outer side caps 2D turn from corridorFrontZ
-    const s3EndZWall = def.goalZ - 12;
-    placeWallRunZ(wL3, dir2d > 0 ? corridorBackZ : corridorFrontZ, s3EndZWall, 3.6, wallH + 1.5);
-    placeWallRunZ(wR3, dir2d < 0 ? corridorBackZ : corridorFrontZ, s3EndZWall, 3.6, wallH + 1.5);
-    if (isToxic) {
-      const total3 = corridorBackZ - s3EndZWall;
-      const count3 = Math.max(1, Math.ceil(total3 / segLen));
-      const pieceD3 = total3 / count3;
-      const spanX = wR3 - wL3 + 2.4;
-      const cx = (wL3 + wR3) * 0.5;
-      for (let i = 0; i < count3; i++) {
-        const z = corridorBackZ - (i + 0.5) * pieceD3;
-        const ceiling = new THREE.Mesh(new THREE.BoxGeometry(spanX, 0.9, pieceD3 + 0.08, 2, 1, 2), roofMat);
-        ceiling.position.set(cx, 11.4, z);
-        ceiling.frustumCulled = false;
-        this.worldGroup.add(ceiling);
+    for (let si = 0; si < segBounds.length; si++) {
+      const seg = segBounds[si];
+      const prevZone = si > 0 ? side2dZones[si - 1] : null;
+      const nextZone = si < side2dZones.length ? side2dZones[si] : null;
+      const enterDir = prevZone?.dir2d ?? 0;
+      const exitDir = nextZone?.dir2d ?? 0;
+      const prevBackZ = prevZone ? (prevZone.corridorZ ?? -86) - 5.0 : 5;
+      const prevFrontZ = prevZone ? (prevZone.corridorZ ?? -86) + 4.6 : 5;
+      const nextBackZ = nextZone ? (nextZone.corridorZ ?? -86) - 5.0 : def.goalZ - 12;
+      const nextFrontZ = nextZone ? (nextZone.corridorZ ?? -86) + 4.6 : def.goalZ - 12;
 
-        const rib = new THREE.Mesh(new THREE.BoxGeometry(spanX, 0.75, 1.15), wallMat);
-        rib.position.set(cx, 10.6, z);
-        rib.frustumCulled = false;
-        this.worldGroup.add(rib);
+      const leftZStart = prevZone ? (enterDir > 0 ? prevBackZ : prevFrontZ) : seg.zStart;
+      const leftZEnd = nextZone ? (exitDir < 0 ? nextFrontZ : nextBackZ) : seg.zEnd;
+      const rightZStart = prevZone ? (enterDir < 0 ? prevBackZ : prevFrontZ) : seg.zStart;
+      const rightZEnd = nextZone ? (exitDir > 0 ? nextFrontZ : nextBackZ) : seg.zEnd;
+      const wy = si === 0 ? 1.2 : 3.6;
+      const bh = si === 0 ? wallH : wallH + 1.5;
 
-        const lightBar = new THREE.Mesh(new THREE.BoxGeometry(spanX * 0.42, 0.22, 0.45), trimMat);
-        lightBar.position.set(cx, 10.18, z);
-        lightBar.frustumCulled = false;
-        this.worldGroup.add(lightBar);
+      placeWallRunZ(seg.wL, leftZStart, leftZEnd, wy, bh);
+      placeWallRunZ(seg.wR, rightZStart, rightZEnd, wy, bh);
+
+      const voidZStart = si === 0 ? 14 : prevBackZ + 6;
+      const voidZEnd = nextZone ? nextBackZ - 6 : def.goalZ - 20;
+      const voidW = isToxic ? Math.max(7.2, seg.maxX - seg.minX + 0.4) : Math.max(24, seg.wR - seg.wL + 22);
+      const voidMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(voidW, Math.max(10, voidZStart - voidZEnd)),
+        this.pitVoidMat,
+      );
+      voidMesh.rotation.x = -Math.PI / 2;
+      voidMesh.position.set(isToxic ? seg.centerX : (seg.wL + seg.wR) * 0.5, voidY, (voidZStart + voidZEnd) * 0.5);
+      voidMesh.frustumCulled = false;
+      this.worldGroup.add(voidMesh);
+
+      if (isToxic || isMachinery) {
+        const total = Math.max(1, seg.zStart - seg.zEnd);
+        const count = Math.max(1, Math.ceil(total / segLen));
+        const pieceD = total / count;
+        const spanX = seg.wR - seg.wL + 2.4;
+        const cx = (seg.wL + seg.wR) * 0.5;
+        const roofY = isToxic ? (si === 0 ? 8.6 : 11.4) : (si === 0 ? 8.4 : 10.8);
+        for (let i = 0; i < count; i++) {
+          const z = seg.zStart - (i + 0.5) * pieceD;
+          if (isToxic) {
+            const ceilGeo = new THREE.BoxGeometry(spanX, 0.9, pieceD + 0.08, 1, 1, 1);
+            padBoundingSphere(ceilGeo, 2.0);
+            const ceiling = new THREE.Mesh(ceilGeo, roofMat);
+            ceiling.position.set(cx, roofY, z);
+            this.worldGroup.add(ceiling);
+          }
+
+          const ribGeo = new THREE.BoxGeometry(spanX, 0.75, 1.15);
+          padBoundingSphere(ribGeo, 1.5);
+          const rib = new THREE.Mesh(ribGeo, wallMat);
+          rib.position.set(cx, roofY - 0.8, z);
+          this.worldGroup.add(rib);
+
+          const lightBarGeo = new THREE.BoxGeometry(spanX * 0.42, 0.24, 0.48);
+          padBoundingSphere(lightBarGeo, 1.5);
+          const lightBar = new THREE.Mesh(
+            lightBarGeo,
+            isMachinery && furnaceGlowMat ? furnaceGlowMat : trimMat,
+          );
+          lightBar.position.set(cx, roofY - 1.24, z);
+          this.worldGroup.add(lightBar);
+        }
+      }
+
+      if (nextZone) {
+        const turnZ = nextZone.corridorZ ?? -86;
+        const dir2d = nextZone.dir2d ?? 1;
+        const nextSeg = segBounds[si + 1];
+        const backXMin = dir2d > 0 ? seg.wL - 0.9 : nextSeg.wR - 0.9;
+        const backXMax = dir2d > 0 ? nextSeg.wL + 0.9 : seg.wR + 0.9;
+        placeWallRunX(backXMin, backXMax, nextBackZ, 2.2, wallH);
+
+        const voidXMin = Math.min(seg.wL, nextSeg.wL);
+        const voidXMax = Math.max(seg.wR, nextSeg.wR);
+        const voidTurn = new THREE.Mesh(
+          new THREE.PlaneGeometry(Math.max(24, voidXMax - voidXMin) + 22.0, isToxic ? 4.4 : nextFrontZ - nextBackZ + 14.0),
+          this.pitVoidMat,
+        );
+        voidTurn.rotation.x = -Math.PI / 2;
+        voidTurn.position.set((voidXMin + voidXMax) * 0.5, voidY, turnZ);
+        voidTurn.frustumCulled = false;
+        this.worldGroup.add(voidTurn);
+
+        if (isToxic) {
+          const hSpan = voidXMax - voidXMin;
+          const hCount = Math.max(1, Math.ceil(hSpan / segLen));
+          const pieceW = hSpan / hCount;
+          for (let i = 0; i < hCount; i++) {
+            const x = voidXMin + (i + 0.5) * pieceW;
+            const hoodGeo = new THREE.BoxGeometry(pieceW + 0.08, 0.9, 6.4);
+            padBoundingSphere(hoodGeo, 2.0);
+            const hood = new THREE.Mesh(hoodGeo, roofMat);
+            hood.position.set(x, 9.2, turnZ - 1.8);
+            this.worldGroup.add(hood);
+
+            const barGeo = new THREE.BoxGeometry(Math.min(4.2, pieceW * 0.5), 0.22, 0.45);
+            padBoundingSphere(barGeo, 1.5);
+            const lightBar = new THREE.Mesh(barGeo, trimMat);
+            lightBar.position.set(x, 8.7, turnZ - 0.6);
+            this.worldGroup.add(lightBar);
+          }
+        }
       }
     }
   }
@@ -3147,10 +4859,17 @@ export class BandicootEngine {
   }
 
   private spawnBurst(x: number, y: number, z: number, count: number, colorHex: number): void {
-    const c = new THREE.Color(colorHex);
-    for (let i = 0; i < count; i++) {
+    _color.setHex(colorHex);
+    const scaledCount =
+      this.perfProfile.tier === 'low'
+        ? Math.max(3, Math.ceil(count * 0.5))
+        : this.perfProfile.tier === 'balanced'
+          ? Math.max(4, Math.ceil(count * 0.72))
+          : count;
+    const poolLimit = Math.max(1, this.activeParticleCount);
+    for (let i = 0; i < scaledCount; i++) {
       const slot = this.particles[this.particleCursor];
-      this.particleCursor = (this.particleCursor + 1) % this.particles.length;
+      this.particleCursor = (this.particleCursor + 1) % poolLimit;
       slot.active = true;
       slot.x = x;
       slot.y = y + 0.3;
@@ -3163,7 +4882,7 @@ export class BandicootEngine {
       slot.maxLife = 0.38 + Math.random() * 0.28;
       slot.life = slot.maxLife;
       slot.scale = 0.8 + Math.random() * 0.8;
-      slot.color.copy(c);
+      slot.color.copy(_color);
     }
   }
 
@@ -3173,7 +4892,46 @@ export class BandicootEngine {
   }
 
   private scheduleNextTick(): void {
-    if (this.disposed) return;
+    if (this.disposed || document.hidden) {
+      this.frameId = 0;
+      return;
+    }
+    if (this.backgroundSuspended) {
+      this.isTimeoutId = true;
+      this.frameId = window.setTimeout(this.tick, 110);
+      return;
+    }
+    if (!this.renderer || this.contextLost) {
+      this.isTimeoutId = true;
+      this.frameId = window.setTimeout(this.tick, 120);
+      return;
+    }
+    if (this.isSoftwareGl) {
+      const gl = this.renderer.getContext() as WebGL2RenderingContext;
+      if (gl && typeof gl.fenceSync === 'function') {
+        const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        this.isTimeoutId = true;
+        const poll = () => {
+          if (this.disposed) {
+            if (sync) gl.deleteSync(sync);
+            return;
+          }
+          const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+          if (state === gl.UNSIGNALED) {
+            this.frameId = window.setTimeout(poll, 5);
+          } else {
+            if (sync) gl.deleteSync(sync);
+            this.frameId = window.setTimeout(this.tick, 80);
+          }
+        };
+        this.frameId = window.setTimeout(poll, 5);
+        return;
+      }
+      this.isTimeoutId = true;
+      this.frameId = window.setTimeout(this.tick, 80);
+      return;
+    }
     this.isTimeoutId = false;
     this.frameId = requestAnimationFrame(this.tick);
   }
@@ -3204,6 +4962,7 @@ export class BandicootEngine {
         this.gpPrevStart = snap.start;
         this.gpPrevJump = snap.jump;
         this.gpPrevSpin = snap.spin;
+        this.gpPrevHudPeek = snap.hudPeek;
         this.gpPrevConfirm = snap.confirm;
         this.gpPrevBack = snap.back;
         this.gpPrevSelect = snap.select;
@@ -3214,6 +4973,7 @@ export class BandicootEngine {
         this.gpPrevStart = snap.start;
         this.gpPrevJump = snap.jump;
         this.gpPrevSpin = snap.spin;
+        this.gpPrevHudPeek = snap.hudPeek;
         this.gpPrevConfirm = snap.confirm;
         this.gpPrevBack = snap.back;
         this.gpPrevSelect = snap.select;
@@ -3265,7 +5025,12 @@ export class BandicootEngine {
           this.jumpHeld = false;
           this.jumpJustReleased = true;
         }
-        if (snap.spin && !this.gpPrevSpin) {
+        if (snap.hudPeek && !this.gpPrevHudPeek) {
+          this.audio.unlock();
+          this.dispatchSyntheticKey('KeyY', 'y');
+        }
+        const spinWithoutTriangle = snap.spin && !snap.hudPeek;
+        if (spinWithoutTriangle && !this.gpPrevSpin) {
           this.audio.unlock();
           this.spinJustPressed = true;
         }
@@ -3273,7 +5038,8 @@ export class BandicootEngine {
     }
 
     this.gpPrevJump = snap.jump;
-    this.gpPrevSpin = snap.spin;
+    this.gpPrevSpin = snap.spin && !snap.hudPeek;
+    this.gpPrevHudPeek = snap.hudPeek;
     this.gpPrevConfirm = snap.confirm;
     this.gpPrevBack = snap.back;
     this.gpPrevSelect = snap.select;
@@ -3281,18 +5047,33 @@ export class BandicootEngine {
   }
 
   private tick = (): void => {
-    if (this.disposed) return;
+    this.frameId = 0;
+    if (this.disposed || document.hidden) return;
+    if (this.backgroundSuspended) {
+      this.pollGamepad(0.05);
+      this.scheduleNextTick();
+      return;
+    }
     const now = performance.now();
     const rawDt = (now - this.lastNow) / 1000;
     this.lastNow = now;
     const dt = clampDt(rawDt);
+
+    if (!this.isSoftwareGl && this.screen === 'playing' && this.perfProfile.tier !== 'high') {
+      const adapt = stepAdaptiveScaler(this.adaptiveScaler, rawDt * 1000, true);
+      if (adapt.changed) {
+        this.applyInternalResolution(adapt.scale);
+      }
+    }
 
     this.totalTime += dt;
     this.pollGamepad(dt);
 
     if (this.loadingHold) {
       this.updateCamera(dt);
-      this.renderer.render(this.scene, this.camera);
+      if (this.renderer && !this.contextLost) {
+        this.renderer.render(this.scene, this.camera);
+      }
       this.scheduleNextTick();
       return;
     }
@@ -3320,12 +5101,78 @@ export class BandicootEngine {
       this.fixedAccum = 0;
     }
 
+    if (this.blackoutPhase !== 'none') {
+      this.updateBlackoutTransition(dt);
+    }
+
     this.updateParticles(dt);
     this.updateExplosions(dt);
     this.updateExtraLifeTokens(dt);
-    this.renderer.render(this.scene, this.camera);
+    if (this.renderer && !this.contextLost) {
+      this.renderer.render(this.scene, this.camera);
+    }
     this.scheduleNextTick();
   };
+
+  private startBlackoutTransition(target: 'respawn' | 'boss_reset' | 'game_over'): void {
+    if (this.blackoutPhase !== 'none') return;
+    this.blackoutTarget = target;
+    this.blackoutPhase = 'fadeOut';
+    this.blackoutTimer = 0;
+    this.blackoutSwapped = false;
+    this.blackoutOpacity = 0;
+    this.clearInputs();
+    this.audio.setMusicActive(false);
+    this.emitHud();
+  }
+
+  private performBlackoutSwap(): void {
+    const target = this.blackoutTarget;
+    if (target === 'game_over') {
+      this.completeStage(false);
+    } else if (target === 'boss_reset') {
+      const savedFruits = this.fruitsCount;
+      const savedLives = this.livesCount;
+      const savedElapsed = this.elapsedSeconds;
+      this.blackoutPreserving = true;
+      this.startStage(this.stage.id, true);
+      this.blackoutPreserving = false;
+      this.fruitsCount = savedFruits;
+      this.livesCount = savedLives;
+      this.elapsedSeconds = savedElapsed;
+      this.invulnTimer = 1.6;
+    } else if (this.timeTrialActive) {
+      this.blackoutPreserving = true;
+      this.restartTimeTrial();
+      this.blackoutPreserving = false;
+      this.invulnTimer = 1.25;
+      this.audio.setMusicActive(true);
+    } else {
+      this.invulnTimer = 1.6;
+      this.resetPlayerToSpawn();
+      this.audio.setMusicActive(true);
+    }
+    this.emitHud();
+  }
+
+  private updateBlackoutTransition(dt: number): void {
+    const res = stepBlackoutTransition({
+      phase: this.blackoutPhase,
+      timer: this.blackoutTimer,
+      swapped: this.blackoutSwapped,
+      dt,
+    });
+    this.blackoutPhase = res.phase;
+    this.blackoutTimer = res.timer;
+    this.blackoutSwapped = res.swapped;
+    const opacityChanged = Math.abs(res.opacity - this.blackoutOpacity) > 0.004;
+    this.blackoutOpacity = res.opacity;
+    if (res.shouldSwap) {
+      this.performBlackoutSwap();
+    } else if (opacityChanged || res.phase === 'none') {
+      this.emitHud();
+    }
+  }
 
   private updateCutscene(dt: number): void {
     if (!this.introCutscene) {
@@ -3474,6 +5321,25 @@ export class BandicootEngine {
           }
         }
       }
+    } else if (this.stage.id === 'ch3-level') {
+      // Gentle slow warm golden dust motes for Sunset Vista (no distracting vertical red lava sparks!)
+      this.ambientParticleAccum += dt;
+      if (this.ambientParticleAccum >= 0.42) {
+        this.ambientParticleAccum = 0;
+        const slot = this.particles[this.particleCursor];
+        this.particleCursor = (this.particleCursor + 1) % this.particles.length;
+        slot.active = true;
+        slot.x = this.playerPos.x + (Math.random() - 0.5) * 18;
+        slot.y = this.playerPos.y + 0.5 + Math.random() * 5.0;
+        slot.z = -3.0 - Math.random() * 6.0;
+        slot.vx = 0.35 + (Math.random() - 0.5) * 0.4;
+        slot.vy = 0.18 + Math.random() * 0.2;
+        slot.vz = 0;
+        slot.maxLife = 1.6;
+        slot.life = 1.6;
+        slot.scale = 0.32;
+        slot.color.setHex(0xffd082);
+      }
     } else {
       this.ambientParticleAccum += dt;
       if (this.ambientParticleAccum >= 0.19) {
@@ -3539,8 +5405,78 @@ export class BandicootEngine {
       return;
     }
 
+    // 2a. Post-death / standalone bonus loss blackout curtain freeze
+    if (this.blackoutPhase === 'fadeOut' || (this.blackoutPhase === 'hold' && !this.blackoutSwapped)) {
+      return;
+    }
+
+    // 2b. Classic Crash 1 Bonus-Loss falling-sprite countdown drain!
+    if (this.bonusLostActive) {
+      const step = computeBonusLossDrainStep({
+        fruits: this.bonusFruits,
+        crates: this.cratesBroken,
+        lives: this.bonusLives,
+        accum: this.bonusLostAccum,
+        dt,
+        stepInterval: 0.085,
+      });
+      this.bonusFruits = step.nextFruits;
+      this.cratesBroken = step.nextCrates;
+      this.bonusLives = step.nextLives;
+      this.bonusLostAccum = step.nextAccum;
+      let changed = false;
+      if (step.droppedFruit) {
+        this.bonusDropFruitSeq += 1;
+        changed = true;
+      }
+      if (step.droppedCrate) {
+        this.bonusDropCrateSeq += 1;
+        changed = true;
+      }
+      if (step.droppedLife) {
+        this.bonusDropLifeSeq += 1;
+        changed = true;
+      }
+      if (changed) {
+        this.audio.playFruit();
+        this.emitHud();
+      }
+      if (step.allZero) {
+        this.bonusLostPauseTimer -= dt;
+        if (this.bonusLostPauseTimer <= 0) {
+          this.finishBonusRoundExit('pit');
+          return;
+        }
+      }
+      this.updateCamera(dt);
+      return;
+    }
+
     this.elapsedSeconds += dt;
+    if (this.timeTrialActive && this.levelClearTimer <= 0) {
+      const tt = stepTimeTrialClock(
+        this.timeTrialClockSeconds,
+        this.timeTrialFreezeRemaining,
+        dt,
+      );
+      this.timeTrialClockSeconds = tt.clockSeconds;
+      this.timeTrialFreezeRemaining = tt.freezeRemaining;
+    }
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+
+    if (this.stopwatchGroup && this.timeTrialEligible && !this.stopwatchCollected) {
+      this.stopwatchGroup.visible = true;
+      this.stopwatchGroup.rotation.y += dt * 2.8;
+      this.stopwatchGroup.position.y =
+        this.stopwatchPos.y + Math.sin(this.totalTime * 3.8) * 0.14;
+      const swDist = Math.hypot(
+        this.playerPos.x - this.stopwatchPos.x,
+        this.playerPos.z - this.stopwatchPos.z,
+      );
+      if (swDist < 1.35 && Math.abs(this.playerPos.y + 0.7 - this.stopwatchPos.y) < 1.85) {
+        this.activateTimeTrial();
+      }
+    }
 
     const bossIntroActive = this.stage.kind === 'boss' && this.bossPhase === 'intro';
     this.updatePlatforms(dt);
@@ -3549,7 +5485,7 @@ export class BandicootEngine {
     } else {
       this.heroRig.root.position.copy(this.playerPos);
       this.heroRig.root.rotation.y = this.playerYaw;
-      this.heroShadow.position.set(this.playerPos.x, 0.025, this.playerPos.z);
+      this.updateHeroGroundShadow();
       this.jumpJustPressed = false;
       this.spinJustPressed = false;
     }
@@ -3565,6 +5501,7 @@ export class BandicootEngine {
     this.updateBrioStoneBlocks(dt);
     this.checkPortalGoal();
     this.updateCamera(dt);
+    this.updateCorridorSectorCulling();
 
     this.hudEmitAccum += dt;
     if (this.hudEmitAccum >= 0.1) {
@@ -3630,10 +5567,15 @@ export class BandicootEngine {
   private startPlayerDeath(style: DeathStyle, killerEnemy?: ActiveEnemy): void {
     if (this.playerDeadTimer > 0 || this.levelClearTimer > 0) return;
 
-    const outcome = computeDamageOutcome(0, this.livesCount);
-    this.livesCount = outcome.newLives;
-    this.maskLevel = 0;
-    this.pendingGameOver = outcome.gameOver;
+    if (this.timeTrialActive) {
+      this.maskLevel = 0;
+      this.pendingGameOver = false;
+    } else {
+      const outcome = computeDamageOutcome(0, this.livesCount);
+      this.livesCount = outcome.newLives;
+      this.maskLevel = 0;
+      this.pendingGameOver = outcome.gameOver;
+    }
     this.deathStyle = style;
     this.deathTotalDuration = getDeathSequenceDuration(style);
     this.playerDeadTimer = this.deathTotalDuration;
@@ -3984,70 +5926,110 @@ export class BandicootEngine {
         }
       }
     } else if (this.deathStyle === 'burn') {
+      const bs = computeBurnDeathState(elapsed, this.deathTotalDuration);
+
+      // Save and blacken EVERY material on Crash's real 3D model (re-scanning every frame so async GLB rig meshes also turn pure soot black!)
+      if (!this.savedBurnMats) {
+        this.savedBurnMats = new Map();
+      }
+      const saved = this.savedBurnMats;
+      rig.bodyGroup.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const rawMat of mats) {
+          const mat = rawMat as THREE.MeshStandardMaterial;
+          if (mat && mat.color) {
+            if (!saved.has(mat)) {
+              saved.set(mat, {
+                color: mat.color.getHex(),
+                emissive: mat.emissive ? mat.emissive.getHex() : 0x000000,
+                emissiveIntensity: mat.emissiveIntensity ?? 0,
+                map: mat.map ?? null,
+                roughness: mat.roughness ?? 0.8,
+              });
+            }
+            if (mat.color.getHex() !== 0x050506 || mat.map !== null) {
+              mat.color.setHex(0x050506);
+              if (mat.emissive) mat.emissive.setHex(0x000000);
+              mat.emissiveIntensity = 0;
+              mat.map = null;
+              mat.roughness = 1.0;
+              mat.needsUpdate = true;
+            }
+          }
+        }
+      });
+
+      rig.root.position.copy(this.pitStartPos);
       rig.root.rotation.y = 0;
-      for (let fl = 0; fl < 6; fl++) {
-        const tongue = rig.flameFx.getObjectByName(`flameTongue-${fl}`);
-        if (tongue) {
-          tongue.scale.set(1, 0.75 + Math.abs(Math.sin(elapsed * 24 + fl)) * 0.7, 1);
-          tongue.rotation.z = Math.sin(elapsed * 18 + fl) * 0.22;
+      rig.charredStandingBody.visible = false;
+
+      // Flickering flame tongues during brief ignition flash
+      rig.flameFx.visible = bs.flameVisible;
+      if (bs.flameVisible) {
+        for (let fl = 0; fl < 6; fl++) {
+          const tongue = rig.flameFx.getObjectByName(`flameTongue-${fl}`);
+          if (tongue) {
+            tongue.scale.set(1, 0.72 + Math.abs(Math.sin(elapsed * 24 + fl)) * 0.65, 1);
+            tongue.rotation.z = Math.sin(elapsed * 18 + fl) * 0.22;
+          }
         }
       }
 
-      if (elapsed < 1.35) {
-        // Panicked circular run engulfed in cartoon flames
-        rig.flameFx.visible = true;
-        const runAngle = elapsed * 10.5;
-        rig.root.position.set(
-          this.pitStartPos.x + Math.cos(runAngle) * 0.72,
-          this.pitStartPos.y + Math.abs(Math.sin(elapsed * 22)) * 0.18,
-          this.pitStartPos.z + Math.sin(runAngle) * 0.72,
-        );
-        rig.root.rotation.y = -runAngle;
-        rig.leftArm.rotation.set(0, 0, -2.3 + Math.sin(elapsed * 24) * 0.35);
-        rig.rightArm.rotation.set(0, 0, 2.3 - Math.sin(elapsed * 24) * 0.35);
-        rig.leftLeg.rotation.x = Math.sin(elapsed * 26) * 0.9;
-        rig.rightLeg.rotation.x = -Math.sin(elapsed * 26) * 0.9;
-        this.updateCrashGlbPose({ state: 'death_burn_run', time: elapsed, expr: 'scared' }, dt, 24);
-        if (this.deathParticleAccum >= 0.12) {
-          this.deathParticleAccum = 0;
-          this.spawnBurst(rig.root.position.x, rig.root.position.y + 0.9, rig.root.position.z, 6, 0xff5400);
-        }
-      } else if (elapsed < 2.75) {
-        // Freeze stiff as black charcoal Crash whose white eyes blink twice!
-        if (this.deathBeatStage < 1) {
-          this.deathBeatStage = 1;
-          this.audio.playDeathCollapse();
-          this.spawnBurst(this.pitStartPos.x, this.pitStartPos.y + 1.0, this.pitStartPos.z, 18, 0x242022);
-        }
-        rig.root.position.copy(this.pitStartPos);
-        rig.root.rotation.y = 0;
-        rig.flameFx.visible = false;
-        rig.bodyGroup.visible = false;
-        rig.charredStandingBody.visible = true;
-        const blink = (elapsed > 1.72 && elapsed < 1.84) || (elapsed > 2.22 && elapsed < 2.34);
-        const eL = rig.charredStandingBody.getObjectByName('charredStandEyeL');
-        const eR = rig.charredStandingBody.getObjectByName('charredStandEyeR');
-        const pL = rig.charredStandingBody.getObjectByName('charredStandPupilL');
-        const pR = rig.charredStandingBody.getObjectByName('charredStandPupilR');
-        if (eL) eL.scale.set(1, 1, blink ? 0.12 : 1.55);
-        if (eR) eR.scale.set(1, 1, blink ? 0.12 : 1.55);
-        if (pL) pL.visible = !blink;
-        if (pR) pR.visible = !blink;
-        const lookX = Math.sin(elapsed * 5) * 0.03;
-        if (pL) pL.position.x = -0.08 + lookX;
-        if (pR) pR.position.x = 0.08 + lookX;
-      } else {
-        // Crumble into smoking soot pile with blinking eyeballs & orbiting stars!
+      // Keep Crash's real full 3D model standing facing camera, turned pure soot black!
+      rig.bodyGroup.visible = bs.bodyVisible;
+      rig.leftArm.rotation.set(0, 0, -0.42);
+      rig.rightArm.rotation.set(0, 0, 0.42);
+      rig.leftLeg.rotation.set(0, 0, 0);
+      rig.rightLeg.rotation.set(0, 0, 0);
+      this.updateCrashGlbPose({ state: 'breathe', time: 0.2, expr: 'shock' }, dt, 18);
+
+      // Normal white/green/black eyes floating cleanly on Crash's blackened head, blinking twice!
+      rig.charredRealEyes.visible = bs.eyesVisible;
+      if (bs.eyesVisible) {
+        const eyeScaleY = bs.blinking ? 0.08 : 1.0;
+        const ewL = rig.charredRealEyes.getObjectByName('charredRealEyeL');
+        const ewR = rig.charredRealEyes.getObjectByName('charredRealEyeR');
+        if (ewL) ewL.scale.set(1, eyeScaleY, 1);
+        if (ewR) ewR.scale.set(1, eyeScaleY, 1);
+        const pL = rig.charredRealEyes.getObjectByName('charredRealPupilL');
+        const pR = rig.charredRealEyes.getObjectByName('charredRealPupilR');
+        if (pL) pL.position.x = 0.015 + bs.eyeLookX;
+        if (pR) pR.position.x = -0.015 + bs.eyeLookX;
+      }
+
+      if (bs.phase === 'blink' && this.deathBeatStage < 1) {
+        this.deathBeatStage = 1;
+        this.audio.playDeathCollapse();
+        this.spawnBurst(this.pitStartPos.x, this.pitStartPos.y + 1.0, this.pitStartPos.z, 12, 0x262426);
+      }
+
+      if (bs.phase === 'ash') {
         if (this.deathBeatStage < 2) {
           this.deathBeatStage = 2;
           this.audio.playCrateSmash();
-          this.spawnBurst(this.pitStartPos.x, this.pitStartPos.y + 0.5, this.pitStartPos.z, 18, 0x1e1a1c);
+          this.spawnBurst(this.pitStartPos.x, this.pitStartPos.y + 1.35, this.pitStartPos.z, 26, 0x3a3736);
+          this.spawnBurst(this.pitStartPos.x, this.pitStartPos.y + 0.95, this.pitStartPos.z, 22, 0x1a181a);
+          this.spawnBurst(this.pitStartPos.x, this.pitStartPos.y + 0.65, this.pitStartPos.z, 16, 0x6b6765);
         }
-        rig.root.position.copy(this.pitStartPos);
-        rig.charredStandingBody.visible = false;
+        const cp = bs.crumbleProgress;
+        rig.bodyGroup.scale.set(1 + cp * 0.25, Math.max(0.04, 1 - cp * 1.1), 1 + cp * 0.25);
         rig.charredOverlay.visible = true;
-        rig.charredStarL.position.set(Math.cos(elapsed * 6) * 0.42, 0.92, Math.sin(elapsed * 6) * 0.42);
-        rig.charredStarR.position.set(-Math.cos(elapsed * 6) * 0.42, 0.92, -Math.sin(elapsed * 6) * 0.42);
+        rig.charredBootL.visible = false;
+        rig.charredBootR.visible = false;
+        rig.charredEyeL.visible = false;
+        rig.charredEyeR.visible = false;
+        rig.charredStarL.visible = false;
+        rig.charredStarR.visible = false;
+        rig.charredSoot.scale.set(
+          0.45 + cp * 0.85,
+          0.25 + cp * 0.65,
+          0.45 + cp * 0.85,
+        );
+      } else {
+        rig.bodyGroup.scale.set(1, 1, 1);
+        rig.charredOverlay.visible = false;
       }
     } else if (this.deathStyle === 'squash') {
       rig.root.position.copy(this.pitStartPos);
@@ -4463,23 +6445,12 @@ export class BandicootEngine {
 
     if (this.playerDeadTimer <= 0) {
       this.resetDeathVisuals();
-      if (this.pendingGameOver) {
-        this.completeStage(false);
-      } else if (shouldResetBossOnRespawn(this.stage.kind, this.pendingGameOver)) {
-        const savedFruits = this.fruitsCount;
-        const savedLives = this.livesCount;
-        const savedElapsed = this.elapsedSeconds;
-        this.startStage(this.stage.id, true);
-        this.fruitsCount = savedFruits;
-        this.livesCount = savedLives;
-        this.elapsedSeconds = savedElapsed;
-        this.invulnTimer = 1.6;
-      } else {
-        this.invulnTimer = 1.6;
-        this.resetPlayerToSpawn();
-        this.audio.setMusicActive(true);
-      }
-      this.emitHud();
+      const target = this.pendingGameOver
+        ? 'game_over'
+        : shouldResetBossOnRespawn(this.stage.kind, this.pendingGameOver)
+          ? 'boss_reset'
+          : 'respawn';
+      this.startBlackoutTransition(target);
     }
   }
 
@@ -4517,6 +6488,65 @@ export class BandicootEngine {
             p.crumbleState = 'idle';
             p.curY = p.def.y;
             p.mesh.position.set(p.def.x, p.def.y, p.def.z);
+          }
+        }
+      } else if (p.def.kind === 'driftLeaf' || p.def.kind === 'rideFloor') {
+        const wasTriggered = p.rideTriggered;
+        const step = computeRidePlatformStep({
+          startX: p.def.x,
+          startY: p.def.y,
+          startZ: p.def.z,
+          rideVecX: p.def.rideVecX ?? 0,
+          rideVecZ: p.def.rideVecZ ?? -12,
+          rideSpeed: p.def.rideSpeed ?? 5.5,
+          progress: p.rideProgress,
+          triggered: p.rideTriggered,
+          playerStanding: this.grounded && this.standingPlatform === p,
+          dt,
+        });
+        p.rideTriggered = step.triggered;
+        p.rideProgress = step.progress;
+        p.rideFinished = step.finished;
+        p.curX = step.x;
+        p.curY = step.y;
+        p.curZ = step.z;
+        p.mesh.position.set(p.curX, p.curY, p.curZ);
+        if (!wasTriggered && step.triggered) {
+          this.audio.playSwitch();
+          this.addTrauma(0.18);
+          this.spawnBurst(p.curX, p.curY + 0.65, p.curZ, 10, p.def.kind === 'driftLeaf' ? 0x6bff5c : 0xffd240);
+        }
+
+        // Check Ride Floor obstacle shapes (dodge monoliths / jump bars / spin-smash crystal gates)
+        if (p.def.kind === 'rideFloor' && p.rideObstacles.length > 0 && this.playerDeadTimer <= 0) {
+          for (const obs of p.rideObstacles) {
+            if (obs.smashed) continue;
+            const res = evaluateRideObstacleHit({
+              shape: obs.shape,
+              playerX: this.playerPos.x,
+              playerY: this.playerPos.y,
+              playerZ: this.playerPos.z,
+              playerRadius: 0.42,
+              playerHeight: 1.45,
+              spinning: this.spinTimer > 0,
+              obsX: obs.x,
+              obsBaseY: obs.baseY,
+              obsZ: obs.z,
+              obsW: obs.w,
+              obsH: obs.h,
+              obsD: obs.d,
+            });
+            if (res === 'smash') {
+              obs.smashed = true;
+              obs.mesh.visible = false;
+              this.grantFruits(5);
+              this.audio.playGlassShatter();
+              this.addTrauma(0.32);
+              this.spawnBurst(this.playerPos.x, obs.baseY + obs.h * 0.5, obs.z, 14, obs.color);
+              this.emitHud();
+            } else if (res === 'hit') {
+              this.damagePlayer('squash');
+            }
           }
         }
       }
@@ -4572,7 +6602,7 @@ export class BandicootEngine {
 
     const len = Math.hypot(moveX, moveZ);
     const inputThrottle = Math.min(1, len);
-    const speed = 9.5;
+    const speed = computePlayerMoveSpeed(this.turboMode);
     const isStandingOnIce =
       this.grounded && !this.onRopeGrounded && this.standingPlatform?.def.kind === 'ice';
     const groundDamping =
@@ -4692,7 +6722,7 @@ export class BandicootEngine {
         hd: p.def.d / 2,
       };
       if (overlapsXz(this.playerPos.x, this.playerPos.z, playerRadius, box)) {
-        const snapDown = isArchBridge && wasGrounded ? 0.14 : 0.05;
+        const snapDown = isArchBridge && wasGrounded ? 0.16 : 0.09;
         if (this.playerVel.y <= 0 && prevY >= topY - 0.5 && this.playerPos.y <= topY + snapDown) {
           this.playerPos.y = topY;
           this.playerVel.y = 0;
@@ -4782,18 +6812,28 @@ export class BandicootEngine {
               this.triggerCrateSquash(c, 0.20, 0.10);
             }
           } else if (c.def.kind === 'bounce') {
-            this.playerPos.y = cTop;
-            this.playerVel.y = BOUNCE_CRATE_VELOCITY;
-            this.grounded = false;
-            const bounceHoriz = Math.hypot(this.playerVel.x, this.playerVel.z);
-            this.jumpIsFlip = shouldTriggerFrontFlip(len, bounceHoriz);
-            this.jumpFlipProgress = 0;
-            this.triggerCrateSquash(c, 0.28, 0.22);
-            this.squashX = 0.8;
-            this.squashY = 1.26;
-            this.audio.playBounceCrate();
-            this.grantFruits(1);
-            this.spawnBurst(c.def.x, cTop, c.def.z, 8, 0xffe066);
+            if (c.timeBonusSeconds && c.timeBonusSeconds > 0) {
+              this.smashCrate(c);
+              this.playerPos.y = cTop;
+              this.playerVel.y = BOUNCE_CRATE_VELOCITY * 0.92;
+              this.grounded = false;
+            } else {
+              this.playerPos.y = cTop;
+              this.playerVel.y = BOUNCE_CRATE_VELOCITY;
+              this.grounded = false;
+              const bounceHoriz = Math.hypot(this.playerVel.x, this.playerVel.z);
+              this.jumpIsFlip = shouldTriggerFrontFlip(len, bounceHoriz);
+              this.jumpFlipProgress = 0;
+              this.triggerCrateSquash(c, 0.28, 0.22);
+              this.squashX = 0.8;
+              this.squashY = 1.26;
+              this.audio.playBounceCrate();
+              if (!c.bounceFruitDropped) {
+                c.bounceFruitDropped = true;
+                this.dropCrateWumpas(c.def.x, c.def.y, c.def.z, 1);
+              }
+              this.spawnBurst(c.def.x, cTop, c.def.z, 8, 0xffe066);
+            }
           } else if (c.def.kind === 'tnt') {
             this.playerPos.y = cTop;
             this.playerVel.y = JUMP_VELOCITY * 0.85;
@@ -4963,6 +7003,7 @@ export class BandicootEngine {
       }
 
       for (const f of this.fruits) {
+        if ((f.pickupDelay ?? 0) > 0) continue;
         if (
           shouldSpinHitLooseFruit(
             this.playerPos.x,
@@ -4988,13 +7029,31 @@ export class BandicootEngine {
       }
     }
 
+    // Silent invisible checkpoint directly behind the 3rd (last) bonus round token
+    if (
+      this.invisibleCheckpointPos &&
+      !this.invisibleCheckpointTriggered &&
+      !this.stage.bonus &&
+      !this.timeTrialActive
+    ) {
+      const dCp = Math.hypot(
+        this.playerPos.x - this.invisibleCheckpointPos.x,
+        this.playerPos.z - this.invisibleCheckpointPos.z,
+      );
+      if (dCp < 2.4 && Math.abs(this.playerPos.y - this.invisibleCheckpointPos.y) < 3.6) {
+        this.invisibleCheckpointTriggered = true;
+        this.checkpointReached = true;
+        this.checkpointPos.copy(this.invisibleCheckpointPos);
+      }
+    }
+
     // Pitfall / river drowning / bonus exit check
     if (this.stage.bonus && this.playerPos.y < -5.5) {
       this.returnFromBonusRound('pit');
       return;
     }
     const pitLimit =
-      this.stage.id === 'stormy-ascent'
+      this.stage.id === 'stormy-ascent' || this.stage.id === 'side-shadow-keep'
         ? computeStormyPitLimit(this.playerPos.x, this.stage.platforms)
         : this.stage.id === 'road-to-nowhere'
           ? -6.5
@@ -5392,15 +7451,8 @@ export class BandicootEngine {
     this.heroRig.bodyGroup.visible =
       this.invulnTimer <= 0 || Math.floor(this.totalTime * 18) % 2 === 0;
 
-    // Grounded contact shadow directly underneath
-    this.heroShadow.position.set(
-      this.playerPos.x,
-      this.onRopeGrounded
-        ? this.playerPos.y + 0.025
-        : (this.standingPlatform ? this.standingPlatform.curY + this.standingPlatform.def.h / 2 : 0) + 0.025,
-      this.playerPos.z,
-    );
-    this.heroShadow.visible = this.playerPos.y > -3.2;
+    // Grounded contact shadow directly underneath (ray-free surface & crate projection)
+    this.updateHeroGroundShadow();
 
     // Orbiting Tiki Mask companion
     if (this.maskLevel > 0) {
@@ -5422,6 +7474,12 @@ export class BandicootEngine {
     const res = computeWumpaCollection(this.fruitsCount, this.livesCount, amount);
     this.fruitsCount = res.fruits;
     this.livesCount = res.lives;
+    if (this.stage.bonus) {
+      this.bonusFruits += amount;
+      if (res.extraLivesGained > 0) {
+        this.bonusLives += res.extraLivesGained;
+      }
+    }
     if (res.extraLivesGained > 0) {
       this.triggerExtraLifeCelebration(this.playerPos.x, this.playerPos.y + 1.0, this.playerPos.z);
     }
@@ -5478,25 +7536,54 @@ export class BandicootEngine {
     }
   }
 
-  private spawnFlyingWumpas(x: number, y: number, z: number, visualCount = 4): void {
-    for (let i = 0; i < visualCount; i++) {
+  private dropCrateWumpas(x: number, y: number, z: number, count: number): void {
+    if (count <= 0) return;
+    const platBounds = this.platforms
+      .filter((p) => p.active && p.crumbleState !== 'fallen')
+      .map((p) => ({
+        x: p.curX,
+        y: p.curY,
+        z: p.curZ,
+        w: p.def.w,
+        h: p.def.h,
+        d: p.def.d,
+      }));
+    const placements = computeDroppedWumpaPlacements({
+      crateX: x,
+      crateY: y,
+      crateZ: z,
+      count,
+      platforms: platBounds,
+      playerX: this.playerPos.x,
+      playerZ: this.playerPos.z,
+    });
+    const startY = y + 0.58;
+    for (let i = 0; i < placements.length; i++) {
+      const pl = placements[i];
       const mesh = createWumpaFruitModel();
-      mesh.scale.setScalar(0.62);
-      mesh.position.set(x, y + 0.55, z);
+      mesh.position.set(x, startY, z);
       this.worldGroup.add(mesh);
-      const angle = (i / visualCount) * Math.PI * 2 + Math.random() * 0.5;
-      this.flyingFruits.push({
+      this.fruits.push({
+        id: `drop-${Math.round(this.totalTime * 1000)}-${this.fruits.length}-${i}`,
         mesh,
-        startX: x,
-        startY: y + 0.55,
-        startZ: z,
-        peakOffset: 1.55 + (i % 2) * 0.45,
-        sideOffset: Math.cos(angle) * 0.85,
-        t: 0,
-        dur: 0.42 + i * 0.06,
+        x,
+        y: startY,
+        z,
+        collected: false,
+        dropStartX: x,
+        dropStartY: startY,
+        dropStartZ: z,
+        dropTargetX: pl.targetX,
+        dropTargetY: pl.targetY,
+        dropTargetZ: pl.targetZ,
+        dropPeak: pl.arcPeak,
+        dropElapsed: 0,
+        dropDuration: pl.dropDuration,
+        pickupDelay: pl.pickupDelay,
       });
     }
   }
+
 
   private updateFlyingFruits(dt: number): void {
     for (let i = this.flyingFruits.length - 1; i >= 0; i--) {
@@ -5537,28 +7624,64 @@ export class BandicootEngine {
     if (c.broken || c.def.kind === 'iron') return;
     c.broken = true;
     c.breakAnim = 0.11;
-    this.cratesBroken += 1;
-    if (c.def.hidden || c.def.kind === 'hidden') {
-      this.hiddenFound += 1;
+    if (!c.skipCrateCount) {
+      this.cratesBroken += 1;
+      if (c.def.hidden || c.def.kind === 'hidden') {
+        this.hiddenFound += 1;
+      }
+    }
+
+    // Pop authentic bonus character token straight out of its box like Wumpa fruit!
+    if (c.bonusTokenRef && !c.bonusTokenRef.released && !c.bonusTokenRef.collected) {
+      const tok = c.bonusTokenRef;
+      tok.released = true;
+      tok.popElapsed = 0;
+      tok.pickupDelay = 0.4;
+      tok.x = tok.popStartX;
+      tok.y = tok.popStartY;
+      tok.z = tok.popStartZ;
+      tok.mesh.position.set(tok.x, tok.y, tok.z);
+      tok.mesh.visible = true;
+      this.audio.playBonusToken();
+      this.spawnBurst(c.def.x, c.def.y + 0.65, c.def.z, 16, 0xffe242);
+      this.addTrauma(0.24);
+      this.emitHud();
+      return;
+    }
+
+    if (c.timeBonusSeconds && c.timeBonusSeconds > 0) {
+      const bonus = c.timeBonusSeconds;
+      this.timeTrialFreezeRemaining += bonus;
+      this.audio.playTimeCrateFreeze(bonus);
+      this.rumble(0.2, 0.36, 90);
+      this.spawnBurst(c.def.x, c.def.y + 0.55, c.def.z, 12, 0xffe84a);
+      this.spawnBurst(c.def.x, c.def.y + 0.72, c.def.z, 7, 0x72d8ff);
+      this.addTrauma(0.2);
+      this.emitHud();
+      return;
     }
 
     const out = resolveCrateSpinOutcome(c.def.kind);
     if (out.action === 'activate_switch') {
       this.activateSwitchBridge();
     }
-    if (out.wumpaReward > 0) {
-      this.grantFruits(out.wumpaReward);
-      this.spawnFlyingWumpas(c.def.x, c.def.y, c.def.z, 4);
+    const dropCount =
+      c.def.kind === 'bounce' && c.bounceFruitDropped ? 0 : out.wumpaReward;
+    if (dropCount > 0) {
+      this.dropCrateWumpas(c.def.x, c.def.y, c.def.z, dropCount);
     }
     if (out.extraLife) {
       this.livesCount = Math.min(99, this.livesCount + 1);
+      if (this.stage.bonus) {
+        this.bonusLives += 1;
+      }
       this.triggerExtraLifeCelebration(c.def.x, c.def.y + 0.6, c.def.z);
     }
     if (out.grantMask) {
       this.maskLevel = Math.min(2, this.maskLevel + 1);
       this.audio.playMaskPickup();
     }
-    if (out.setCheckpoint) {
+    if (out.setCheckpoint && !this.timeTrialActive) {
       this.checkpointReached = true;
       this.checkpointPos.set(c.def.x, c.def.y + 0.2, c.def.z);
       this.audio.playCheckpoint();
@@ -5944,6 +8067,9 @@ export class BandicootEngine {
         continue;
       }
 
+      if (Math.abs(e.x - this.playerPos.x) > 110 || Math.abs(e.z - this.playerPos.z) > 110) {
+        continue;
+      }
       const spd = e.def.speed ?? 2.4;
       const range = e.def.patrolRange ?? 2.5;
       const ph = e.def.phase ?? 0;
@@ -6098,6 +8224,126 @@ export class BandicootEngine {
         e.mesh.position.set(e.x, e.y + Math.sin(this.elapsedSeconds * 4.2 + ph) * 0.28, e.z);
         const rotor = e.mesh.getObjectByName('rotor');
         if (rotor) rotor.rotation.y += dt * 24;
+      } else if (
+        e.def.kind === 'yeti' ||
+        e.def.kind === 'frostPenguin' ||
+        e.def.kind === 'cloudKnight' ||
+        e.def.kind === 'windSprite' ||
+        e.def.kind === 'crystalGolem' ||
+        e.def.kind === 'geodeBeetle'
+      ) {
+        const cyc = computeSpecialEnemyCycle(e.def.kind, this.elapsedSeconds, spd, ph);
+        e.armoredNow = cyc.armored;
+        const axisIsZ = e.def.patrolAxis === 'z';
+        if (e.def.kind === 'yeti') {
+          const armL = e.mesh.getObjectByName('armL');
+          const armR = e.mesh.getObjectByName('armR');
+          const slam = cyc.phase === 'attack' ? 1.25 : cyc.phase === 'telegraph' ? -1.45 : Math.sin(this.elapsedSeconds * 4 + ph) * 0.25;
+          if (armL) armL.rotation.x = slam;
+          if (armR) armR.rotation.x = slam;
+          e.mesh.position.set(e.x, e.y + cyc.jumpY, e.z);
+          e.mesh.rotation.y = Math.atan2(this.playerPos.x - e.x, this.playerPos.z - e.z);
+          const ring = e.mesh.getObjectByName('shockRing');
+          if (ring) {
+            ring.visible = cyc.ringActive;
+            if (cyc.ringActive) ring.scale.setScalar(cyc.ringRadius);
+          }
+          if (cyc.ringActive) {
+            const rd = Math.hypot(this.playerPos.x - e.x, this.playerPos.z - e.z);
+            const rDy = this.playerPos.y - e.y;
+            if (Math.abs(rd - cyc.ringRadius) < 0.45 && rDy < 0.65 && rDy > -0.5) {
+              this.damagePlayer('squash', e);
+            }
+          }
+        } else if (e.def.kind === 'frostPenguin') {
+          const slideDist = cyc.slideOffsetFactor * range;
+          if (axisIsZ) {
+            e.z = e.baseZ + slideDist;
+            e.mesh.rotation.y = cyc.slideOffsetFactor >= 0 ? 0 : Math.PI;
+          } else {
+            e.x = e.baseX + slideDist;
+            e.mesh.rotation.y = cyc.slideOffsetFactor >= 0 ? Math.PI / 2 : -Math.PI / 2;
+          }
+          const pb = e.mesh.getObjectByName('penguinBody');
+          if (pb) {
+            pb.rotation.x = cyc.phase === 'attack' ? Math.PI * 0.46 : cyc.phase === 'telegraph' ? 0.35 : 0;
+            pb.position.y = cyc.phase === 'attack' ? 0.32 : 0;
+          }
+          e.mesh.position.set(e.x, e.y, e.z);
+        } else if (e.def.kind === 'cloudKnight') {
+          const swoop = cyc.slideOffsetFactor * range;
+          if (axisIsZ) {
+            e.z = e.baseZ + swoop;
+            e.mesh.rotation.y = swoop >= 0 ? 0 : Math.PI;
+          } else {
+            e.x = e.baseX + swoop;
+            e.mesh.rotation.y = swoop >= 0 ? Math.PI / 2 : -Math.PI / 2;
+          }
+          const lw = e.mesh.getObjectByName('leftWing');
+          const rw = e.mesh.getObjectByName('rightWing');
+          if (lw) lw.rotation.z = -0.25 + Math.sin(this.totalTime * 10 + ph) * 0.42;
+          if (rw) rw.rotation.z = 0.25 - Math.sin(this.totalTime * 10 + ph) * 0.42;
+          const shield = e.mesh.getObjectByName('knightShield');
+          if (shield) {
+            shield.position.z = cyc.armored ? 0.56 : 0.22;
+            shield.rotation.y = cyc.armored ? 0 : -0.9;
+          }
+          e.mesh.position.set(e.x, e.y + cyc.jumpY + 0.15, e.z);
+        } else if (e.def.kind === 'windSprite') {
+          const vortex = e.mesh.getObjectByName('vortexSpin');
+          if (vortex) vortex.rotation.y = cyc.spinAngle;
+          e.mesh.position.set(e.x, e.y + 0.3 + cyc.jumpY, e.z);
+          const ring = e.mesh.getObjectByName('shockRing');
+          if (ring) {
+            ring.visible = cyc.ringActive;
+            if (cyc.ringActive) ring.scale.setScalar(cyc.ringRadius);
+          }
+          if (cyc.ringActive) {
+            const gd = Math.hypot(this.playerPos.x - e.x, this.playerPos.z - e.z);
+            const gDy = this.playerPos.y - e.y;
+            if (Math.abs(gd - cyc.ringRadius) < 0.65 && Math.abs(gDy) < 2.2) {
+              const pushX = gd > 0.05 ? (this.playerPos.x - e.x) / gd : 1;
+              const pushZ = gd > 0.05 ? (this.playerPos.z - e.z) / gd : 0;
+              this.playerPos.x += pushX * dt * 8.5;
+              this.playerPos.z += pushZ * dt * 8.5;
+            }
+          }
+        } else if (e.def.kind === 'crystalGolem') {
+          const core = e.mesh.getObjectByName('golemCore');
+          if (core) core.rotation.y = this.elapsedSeconds * (cyc.armored ? 9 : 2.2);
+          const fL = e.mesh.getObjectByName('fistL');
+          const fR = e.mesh.getObjectByName('fistR');
+          const fistY = cyc.phase === 'telegraph' ? 1.85 : cyc.phase === 'attack' ? 0.38 : 0.96 + Math.sin(this.elapsedSeconds * 3.5 + ph) * 0.14;
+          if (fL) fL.position.y = fistY;
+          if (fR) fR.position.y = fistY;
+          e.mesh.position.set(e.x, e.y + cyc.jumpY, e.z);
+          e.mesh.rotation.y = Math.atan2(this.playerPos.x - e.x, this.playerPos.z - e.z);
+          const ring = e.mesh.getObjectByName('shockRing');
+          if (ring) {
+            ring.visible = cyc.ringActive;
+            if (cyc.ringActive) ring.scale.setScalar(cyc.ringRadius);
+          }
+          if (cyc.ringActive) {
+            const rd = Math.hypot(this.playerPos.x - e.x, this.playerPos.z - e.z);
+            const rDy = this.playerPos.y - e.y;
+            if (Math.abs(rd - cyc.ringRadius) < 0.45 && rDy < 0.65 && rDy > -0.5) {
+              this.damagePlayer('squash', e);
+            }
+          }
+        } else {
+          // geodeBeetle rolling crystal wheel
+          const roll = cyc.slideOffsetFactor * range;
+          if (axisIsZ) {
+            e.z = e.baseZ + roll;
+            e.mesh.rotation.y = 0;
+          } else {
+            e.x = e.baseX + roll;
+            e.mesh.rotation.y = Math.PI / 2;
+          }
+          const wheel = e.mesh.getObjectByName('beetleWheel');
+          if (wheel) wheel.rotation.x = cyc.spinAngle;
+          e.mesh.position.set(e.x, e.y, e.z);
+        }
       } else {
         e.x = e.baseX + Math.sin(this.elapsedSeconds * (spd * 0.75) + ph) * range;
         e.z = e.baseZ + Math.cos(this.elapsedSeconds * (spd * 0.5) + ph) * 1.2;
@@ -6113,15 +8359,32 @@ export class BandicootEngine {
       const distXz = Math.hypot(dx, dz);
       const dy = this.playerPos.y - e.y;
       const submergedPiranha = e.def.kind === 'piranha' && e.y < -1.1;
-      const hitRadius = e.def.kind === 'venusFlytrap' ? 1.18 : 1.05;
+      const bounds = computeEnemyContactBounds(e.def.kind, this.playerVel.y, dy);
+      const inHurtBox =
+        Math.abs(dx) < bounds.hurtRadiusX &&
+        Math.abs(dz) < bounds.hurtRadiusZ &&
+        dy > -0.45 &&
+        dy < bounds.hurtCeilingY;
 
-      if (!submergedPiranha && distXz < hitRadius && dy > -0.6 && dy < 1.75) {
+      if (!submergedPiranha && distXz < bounds.stompRadius && dy > -0.6 && dy < 1.75) {
         if (this.spinTimer > 0) {
-          if (isEnemyInvulnerableToPlayer(e.def.kind)) {
-            this.damagePlayer(resolveEnemyDeathStyle(e.def.kind), e);
+          if (isEnemyInvulnerableToPlayer(e.def.kind) || e.armoredNow) {
+            if (inHurtBox) {
+              this.damagePlayer(resolveEnemyDeathStyle(e.def.kind), e);
+            }
           } else {
             this.koEnemy(e, true);
           }
+        } else if (e.def.kind === 'geodeBeetle' && this.playerVel.y < -0.6 && dy > 0.35) {
+          // Bounce cleanly high off the crystal beetle's faceted shell!
+          this.playerPos.y = Math.max(this.playerPos.y, e.y + 0.96);
+          this.playerVel.y = JUMP_VELOCITY * 1.18;
+          this.grounded = false;
+          this.standingPlatform = null;
+          this.jumpIsFlip = true;
+          this.jumpFlipProgress = 0;
+          this.audio.playBounceCrate();
+          this.spawnBurst(e.x, e.y + 0.85, e.z, 12, 0xff52dc);
         } else if (e.def.kind === 'venusFlytrap') {
           const ft = computeVenusFlytrapState(this.elapsedSeconds, spd, ph);
           const outcome = resolveVenusFlytrapLandingOutcome({
@@ -6142,7 +8405,7 @@ export class BandicootEngine {
             e.bounceSquash = 1.0;
             this.audio.playFlytrapBounce();
             this.spawnBurst(e.x, e.y + 1.0, e.z, 12, 0xfde047);
-          } else {
+          } else if (inHurtBox) {
             this.damagePlayer('eaten', e);
           }
         } else if (e.def.kind === 'turtle' && (this.stage.id === 'road-to-nowhere' || e.turtleFlipped)) {
@@ -6164,19 +8427,19 @@ export class BandicootEngine {
             this.squashY = 1.25;
             this.audio.playBounceCrate();
             this.spawnBurst(e.x, e.y + 0.8, e.z, 10, 0xffe066);
-          } else {
+          } else if (inHurtBox) {
             this.damagePlayer(resolveEnemyDeathStyle(e.def.kind), e);
           }
         } else if (
-          this.playerVel.y < -1.0 &&
-          dy > 0.55 &&
+          bounds.isStomp &&
           !isEnemyInvulnerableToPlayer(e.def.kind) &&
+          !e.armoredNow &&
           e.def.kind !== 'urchin' &&
           e.def.kind !== 'sawmine'
         ) {
           this.koEnemy(e);
           this.playerVel.y = JUMP_VELOCITY * 0.85;
-        } else {
+        } else if (inHurtBox) {
           this.damagePlayer(resolveEnemyDeathStyle(e.def.kind), e);
         }
       }
@@ -6305,6 +8568,69 @@ export class BandicootEngine {
               h.def.z,
               h.def.length ?? 5.0,
               active,
+            )
+          ) {
+            this.damagePlayer(resolveHazardDeathStyle(h.def.kind));
+          }
+        }
+      } else if (h.def.kind === 'fireHazard') {
+        const fState = getFireHazardState(this.elapsedSeconds, spd, ph);
+        const fireSheet = h.mesh.getObjectByName('fireSheet');
+        if (fireSheet) {
+          const showFire = fState.active || fState.warming;
+          fireSheet.visible = showFire;
+          if (showFire) {
+            const frames = fireSheet.userData.frames as THREE.CanvasTexture[] | undefined;
+            const mainSp = fireSheet.getObjectByName('fireSpriteMain') as THREE.Sprite | undefined;
+            const subSp = fireSheet.getObjectByName('fireSpriteSub') as THREE.Sprite | undefined;
+            const glowSp = fireSheet.getObjectByName('fireSpriteGlow') as THREE.Sprite | undefined;
+
+            const hScale = fState.active
+              ? Math.max(0.55, fState.intensity)
+              : Math.max(0.18, fState.intensity * 1.1);
+            const wScale = fState.active ? 1.0 + Math.sin(this.totalTime * 17 + h.def.x) * 0.08 : 0.72;
+            const flick = 0.92 + Math.sin(this.totalTime * (fState.active ? 22 : 12) + h.def.x) * 0.1;
+
+            if (frames && frames.length > 0) {
+              const fIdx = Math.floor(this.totalTime * 11 + h.def.x * 1.7) % frames.length;
+              if (mainSp?.material) mainSp.material.map = frames[fIdx];
+              if (subSp?.material) subSp.material.map = frames[(fIdx + 2) % frames.length];
+              if (glowSp?.material) glowSp.material.map = frames[(fIdx + 4) % frames.length];
+            }
+            if (mainSp) {
+              mainSp.scale.set(1.52 * wScale, 2.55 * hScale * flick, 1);
+            }
+            if (subSp) {
+              const subFlick = 0.9 + Math.cos(this.totalTime * 19 + h.def.x * 2.1) * 0.12;
+              subSp.scale.set(1.08 * wScale, 1.92 * hScale * subFlick, 1);
+            }
+            if (glowSp) {
+              glowSp.scale.set(1.85 * wScale, 2.25 * hScale, 1);
+              glowSp.material.opacity = fState.active ? 0.36 : 0.18;
+            }
+          }
+        }
+        const ember = h.mesh.getObjectByName('fireEmber') as THREE.Mesh | undefined;
+        const emberMat = ember?.material as THREE.MeshStandardMaterial | undefined;
+        if (emberMat?.emissive) {
+          emberMat.emissive.setHex(fState.active ? 0xff7700 : fState.warming ? 0xff9a1a : 0x3b1f04);
+          emberMat.emissiveIntensity = fState.active
+            ? 1.35
+            : fState.warming
+              ? 0.65 + Math.sin(this.totalTime * 22) * 0.3
+              : 0.18;
+        }
+        if (fState.active && this.playerDeadTimer <= 0) {
+          if (
+            doesFireHazardHitPlayer(
+              this.playerPos.x,
+              this.playerPos.y,
+              this.playerPos.z,
+              h.def.x,
+              h.def.y,
+              h.def.z,
+              h.def.length ?? 1.25,
+              fState.active,
             )
           ) {
             this.damagePlayer(resolveHazardDeathStyle(h.def.kind));
@@ -6481,14 +8807,43 @@ export class BandicootEngine {
         continue;
       }
       if (f.collected) continue;
-      f.mesh.position.y = f.y + Math.sin(this.totalTime * 3.5 + f.z) * 0.14;
-      this.animateWumpaSprite(f.mesh, this.totalTime, f.z, 0.92);
+      if ((f.pickupDelay ?? 0) > 0) {
+        f.pickupDelay = Math.max(0, (f.pickupDelay ?? 0) - dt);
+      }
+      if (
+        f.dropDuration &&
+        f.dropStartX !== undefined &&
+        f.dropStartY !== undefined &&
+        f.dropStartZ !== undefined &&
+        f.dropTargetX !== undefined &&
+        f.dropTargetY !== undefined &&
+        f.dropTargetZ !== undefined &&
+        (f.dropElapsed ?? 0) < f.dropDuration
+      ) {
+        f.dropElapsed = Math.min(f.dropDuration, (f.dropElapsed ?? 0) + dt);
+        const u = THREE.MathUtils.clamp(f.dropElapsed / f.dropDuration, 0, 1);
+        const arc = Math.sin(u * Math.PI) * (f.dropPeak ?? 1.4);
+        f.x = THREE.MathUtils.lerp(f.dropStartX, f.dropTargetX, u);
+        f.y = THREE.MathUtils.lerp(f.dropStartY, f.dropTargetY, u) + arc;
+        f.z = THREE.MathUtils.lerp(f.dropStartZ, f.dropTargetZ, u);
+        f.mesh.position.set(f.x, f.y, f.z);
+        this.animateWumpaSprite(f.mesh, this.totalTime, f.z, 0.92, u * 6.5);
+        if (u >= 1) {
+          f.y = f.dropTargetY;
+        }
+      } else {
+        f.mesh.position.y = f.y + Math.sin(this.totalTime * 3.5 + f.z) * 0.14;
+        this.animateWumpaSprite(f.mesh, this.totalTime, f.z, 0.92);
+      }
 
+      if ((f.pickupDelay ?? 0) > 0) continue;
+
+      const pickupRadius = f.dropDuration !== undefined ? 1.04 : 1.35;
       const dSq =
         (this.playerPos.x - f.x) ** 2 +
         (this.playerPos.y + 0.5 - f.y) ** 2 +
         (this.playerPos.z - f.z) ** 2;
-      if (dSq < 1.35 * 1.35) {
+      if (dSq < pickupRadius * pickupRadius) {
         f.collected = true;
         f.mesh.visible = false;
         this.grantFruits(1);
@@ -6501,20 +8856,44 @@ export class BandicootEngine {
 
   private updateBonusTokens(dt: number): void {
     for (const tok of this.bonusTokens) {
-      if (tok.collected) continue;
-      tok.mesh.rotation.y += dt * 2.8;
-      tok.mesh.position.y = tok.def.y + Math.sin(this.totalTime * 3.2 + tok.def.z) * 0.16;
+      if (tok.collected || !tok.released) continue;
+
+      if (tok.pickupDelay > 0) {
+        tok.pickupDelay = Math.max(0, tok.pickupDelay - dt);
+      }
+
+      if (tok.popElapsed < tok.popDuration) {
+        tok.popElapsed = Math.min(tok.popDuration, tok.popElapsed + dt);
+        const u = tok.popElapsed / tok.popDuration;
+        tok.x = THREE.MathUtils.lerp(tok.popStartX, tok.popTargetX, u);
+        tok.y = THREE.MathUtils.lerp(tok.popStartY, tok.popTargetY, u) + Math.sin(u * Math.PI) * tok.popPeak;
+        tok.z = THREE.MathUtils.lerp(tok.popStartZ, tok.popTargetZ, u);
+        tok.mesh.position.set(tok.x, tok.y, tok.z);
+        const popScale = u < 0.35 ? THREE.MathUtils.lerp(0.45, 1.25, u / 0.35) : THREE.MathUtils.lerp(1.25, 1.0, (u - 0.35) / 0.65);
+        tok.mesh.scale.setScalar(popScale);
+      } else {
+        tok.mesh.position.set(tok.x, tok.y + Math.sin(this.totalTime * 3.4 + tok.def.z) * 0.16, tok.z);
+        const pulse = 1.0 + Math.sin(this.totalTime * 4.5 + tok.def.x) * 0.06;
+        tok.mesh.scale.setScalar(pulse);
+      }
+
+      const aura = tok.mesh.getObjectByName('tokenAura') as THREE.Sprite | undefined;
+      if (aura) {
+        aura.scale.setScalar(1.85 + Math.sin(this.totalTime * 6.5) * 0.24);
+      }
+
+      if (tok.pickupDelay > 0) continue;
 
       const dSq =
-        (this.playerPos.x - tok.def.x) ** 2 +
-        (this.playerPos.y + 0.65 - tok.def.y) ** 2 +
-        (this.playerPos.z - tok.def.z) ** 2;
-      if (dSq < 1.35 * 1.35) {
+        (this.playerPos.x - tok.x) ** 2 +
+        (this.playerPos.y + 0.65 - tok.y) ** 2 +
+        (this.playerPos.z - tok.z) ** 2;
+      if (dSq < 1.38 * 1.38) {
         tok.collected = true;
         tok.mesh.visible = false;
         this.collectedBonusTokenIds.add(tok.def.id);
         this.audio.playBonusToken();
-        this.spawnBurst(tok.def.x, tok.def.y + 0.25, tok.def.z, 16, 0xffdf1a);
+        this.spawnBurst(tok.x, tok.y + 0.25, tok.z, 18, 0xffdf1a);
 
         const res = collectBonusToken(this.bonusTokenCounts, tok.def.kind);
         this.bonusTokenCounts = res.nextCounts;
@@ -8445,13 +10824,19 @@ export class BandicootEngine {
 
   public previewGameOver(): void {
     this.livesCount = 0;
+    this.blackoutPhase = 'fadeIn';
+    this.blackoutTimer = 0;
+    this.blackoutSwapped = true;
+    this.blackoutOpacity = 1;
     this.completeStage(false);
   }
 
   private completeStage(won: boolean): void {
     this.victory = won;
     this.gemEarned = won && didEarnClearGem(this.cratesBroken, this.cratesTotal, this.stage.kind);
-    this.relicEarned = won ? computeRelicTier(this.stage.id, this.elapsedSeconds) : 'none';
+    this.timeTrialCompleted = won && this.timeTrialActive;
+    const clockForRelic = this.timeTrialActive ? this.timeTrialClockSeconds : this.elapsedSeconds;
+    this.relicEarned = this.timeTrialCompleted ? computeRelicTier(this.stage.id, clockForRelic) : 'none';
     this.screen = 'gameover';
     document.body.dataset.state = 'gameover';
     this.clearInputs();
@@ -8718,9 +11103,10 @@ export class BandicootEngine {
         );
         this.camLook.lerp(_vec3, 1 - Math.exp(-10 * dt));
       } else if (camZone?.mode === 'topDown') {
+        const onRideFloor = this.grounded && this.standingPlatform?.def.kind === 'rideFloor';
         const desiredX = this.playerPos.x * 0.45;
-        const desiredY = Math.max(-0.5, this.playerPos.y) + 7.2;
-        const desiredZ = this.playerPos.z + 7.6;
+        const desiredY = Math.max(-0.5, this.playerPos.y) + (onRideFloor ? 8.2 : 7.4);
+        const desiredZ = this.playerPos.z + (onRideFloor ? 6.4 : 5.2);
 
         this.camPos.x = THREE.MathUtils.damp(this.camPos.x, desiredX, 8, dt);
         this.camPos.y = THREE.MathUtils.damp(this.camPos.y, desiredY, 7, dt);
@@ -8728,8 +11114,8 @@ export class BandicootEngine {
 
         _vec3.set(
           this.playerPos.x * 0.55,
-          Math.max(-0.5, this.playerPos.y) + 0.3,
-          this.playerPos.z - 3.6,
+          Math.max(-0.5, this.playerPos.y) + (onRideFloor ? 0.35 : 0.2),
+          this.playerPos.z - (onRideFloor ? 3.6 : 1.8),
         );
         this.camLook.lerp(_vec3, 1 - Math.exp(-10 * dt));
       } else {
@@ -8765,11 +11151,43 @@ export class BandicootEngine {
       this.playerPos.z + 12,
     );
     this.keyLight.target.position.copy(this.playerPos);
+
+    // Dynamic 2D camera cutout: temporarily hide foreground walls/props blocking the camera sightline
+    if (this.activeHiddenCutouts.size > 0) {
+      for (const obj of this.activeHiddenCutouts) {
+        if (!obj.userData.sectorCulled) {
+          obj.visible = true;
+        }
+      }
+      this.activeHiddenCutouts.clear();
+    }
+    if (this.stage.kind === 'platformer' && this.cutoutCandidates.length > 0) {
+      const activeZone = resolveActiveCameraZone(
+        this.playerPos.x,
+        this.playerPos.z,
+        this.stage.cameraZones,
+      );
+      if (activeZone?.mode === 'side2d') {
+        const camZ = this.camera.position.z;
+        const px = this.playerPos.x;
+        const py = this.playerPos.y;
+        const pz = this.playerPos.z;
+        for (let ci = 0; ci < this.cutoutCandidates.length; ci++) {
+          const cand = this.cutoutCandidates[ci];
+          if (cand.obj.userData.sectorCulled) continue;
+          if (computeCameraCutoutHidden(cand.x, cand.z, cand.topY, camZ, px, py, pz)) {
+            cand.obj.visible = false;
+            this.activeHiddenCutouts.add(cand.obj);
+          }
+        }
+      }
+    }
   }
 
   private updateParticles(dt: number): void {
     let anyChanged = false;
-    for (let i = 0; i < this.particles.length; i++) {
+    const poolLimit = Math.min(this.particles.length, this.activeParticleCount);
+    for (let i = 0; i < poolLimit; i++) {
       const p = this.particles[i];
       if (!p.active) continue;
       anyChanged = true;
@@ -8802,6 +11220,18 @@ export class BandicootEngine {
   }
 
   public emitHud(): void {
+    const ttPace = this.timeTrialActive
+      ? getLiveRelicPace(this.stage.id, this.timeTrialClockSeconds)
+      : { currentPace: 'none' as const, nextTargetSeconds: null };
+    const ttStatus: TimeTrialStatus = !this.timeTrialEligible
+      ? 'inactive'
+      : this.timeTrialCompleted
+        ? 'completed'
+        : this.timeTrialActive
+          ? this.timeTrialFreezeRemaining > 0
+            ? 'frozen'
+            : 'running'
+          : 'ready';
     this.onHudUpdate({
       screen: this.screen,
       stageId: this.stage.id,
@@ -8817,7 +11247,7 @@ export class BandicootEngine {
       hiddenFound: this.hiddenFound,
       hiddenTotal: this.hiddenTotal,
       checkpointReached: this.checkpointReached,
-      elapsedSeconds: this.elapsedSeconds,
+      elapsedSeconds: this.timeTrialActive ? this.timeTrialClockSeconds : this.elapsedSeconds,
       progressPct:
         this.stage.kind === 'platformer'
           ? computePathProgressPct(
@@ -8843,8 +11273,23 @@ export class BandicootEngine {
       bonusTokens: { ...this.bonusTokenCounts },
       inBonusRound: Boolean(this.stage.bonus),
       activeBonusKind: this.stage.bonusKind ?? null,
+      bonusFruits: this.bonusFruits,
+      bonusLives: this.bonusLives,
+      bonusLostActive: this.bonusLostActive,
+      bonusDropFruitSeq: this.bonusDropFruitSeq,
+      bonusDropCrateSeq: this.bonusDropCrateSeq,
+      bonusDropLifeSeq: this.bonusDropLifeSeq,
       godMode: this.godMode,
       superJump: this.superJump,
+      turboMode: this.turboMode,
+      screenFadeOpacity: this.blackoutOpacity,
+      timeTrialEligible: this.timeTrialEligible,
+      timeTrialStatus: ttStatus,
+      timeTrialClockSeconds: this.timeTrialClockSeconds,
+      timeTrialFreezeRemaining: this.timeTrialFreezeRemaining,
+      timeTrialTargetTier: ttPace.currentPace,
+      timeTrialNextTargetSeconds: ttPace.nextTargetSeconds,
+      timeTrialCompleted: this.timeTrialCompleted,
     });
   }
 
@@ -8857,12 +11302,20 @@ export class BandicootEngine {
     }
     this.unbindEvents();
     for (const m of this.tntCountdownMats) m.dispose();
+    for (const m of this.timeCrateMats) m.dispose();
+    this.timeCrateRailMat.dispose();
     this.pitSkirtMat.dispose();
     this.pitVoidMat.dispose();
     this.textures.dispose();
-    this.renderer.dispose();
-    if (this.renderer.domElement.parentNode === this.container) {
-      this.container.removeChild(this.renderer.domElement);
+    if (this.renderer) {
+      const canvas = this.renderer.domElement;
+      canvas.removeEventListener('webglcontextlost', this.handleContextLost);
+      canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
+      disposeWebGLRenderer(this.renderer);
+      if (canvas.parentNode === this.container) {
+        this.container.removeChild(canvas);
+      }
+      this.renderer = null;
     }
   }
 }

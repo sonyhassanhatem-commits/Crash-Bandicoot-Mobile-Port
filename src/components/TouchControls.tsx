@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { JumpChevronSvg, SpinWhirlSvg } from './Ps1TactileButton';
+import { Ps1Text3d } from './Ps1Text3d';
 
 export interface VirtualInputPayload {
   moveX: number;
@@ -141,9 +142,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({ onVirtualInput }) 
           }`}
         >
           <SpinWhirlSvg className="w-5 h-5 sm:w-6 sm:h-6 text-[#fff6cc]" />
-          <span className="font-display text-[9px] sm:text-[10px] tracking-wider leading-none ps1-outline-sm">
-            SPIN
-          </span>
+          <Ps1Text3d text="SPIN" color="gold" size="xs" arched={false} />
         </button>
 
         <button
@@ -178,9 +177,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({ onVirtualInput }) 
           }`}
         >
           <JumpChevronSvg className="w-6 h-6 sm:w-7 sm:h-7 text-[#ecffe6]" />
-          <span className="font-display text-[10px] sm:text-[11px] tracking-wider leading-none ps1-outline-sm">
-            JUMP
-          </span>
+          <Ps1Text3d text="JUMP" color="cream" size="xs" arched={false} />
         </button>
       </div>
     </div>

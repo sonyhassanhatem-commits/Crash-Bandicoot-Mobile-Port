@@ -16,14 +16,15 @@ import type {
   StageRelicTargets,
   TouchControlsMode,
 } from './types';
+import { isPerfMode, type PerfMode } from './mobileProfile';
 
 export const MAX_SIM_DT = 0.05;
 export const GRAVITY = -42;
 export const JUMP_VELOCITY = 18.0;
 export const BOUNCE_CRATE_VELOCITY = 21.5;
 export const IDLE_CUTSCENE_TIMEOUT_SECONDS = 120;
-export const COYOTE_TIME_MAX = 0.12;
-export const JUMP_BUFFER_MAX = 0.13;
+export const COYOTE_TIME_MAX = 0.14;
+export const JUMP_BUFFER_MAX = 0.15;
 export const SPIN_DURATION = 0.36;
 export const SPIN_COOLDOWN = 0.12;
 export const SPIN_RADIUS = 1.95;
@@ -184,7 +185,7 @@ export function resolveCrateSpinOutcome(kind: CrateKind): {
     case 'switch':
       return {
         action: 'activate_switch',
-        wumpaReward: 10,
+        wumpaReward: 1,
         extraLife: false,
         grantMask: false,
         setCheckpoint: false,
@@ -208,7 +209,7 @@ export function resolveCrateSpinOutcome(kind: CrateKind): {
     case 'wumpa':
       return {
         action: 'smash',
-        wumpaReward: 10,
+        wumpaReward: 6,
         extraLife: false,
         grantMask: false,
         setCheckpoint: false,
@@ -232,7 +233,7 @@ export function resolveCrateSpinOutcome(kind: CrateKind): {
     case 'checkpoint':
       return {
         action: 'smash',
-        wumpaReward: 10,
+        wumpaReward: 1,
         extraLife: false,
         grantMask: false,
         setCheckpoint: true,
@@ -240,7 +241,17 @@ export function resolveCrateSpinOutcome(kind: CrateKind): {
     case 'hidden':
       return {
         action: 'smash',
-        wumpaReward: 10,
+        wumpaReward: 1,
+        extraLife: false,
+        grantMask: false,
+        setCheckpoint: false,
+      };
+    case 'time1':
+    case 'time2':
+    case 'time3':
+      return {
+        action: 'smash',
+        wumpaReward: 0,
         extraLife: false,
         grantMask: false,
         setCheckpoint: false,
@@ -250,12 +261,109 @@ export function resolveCrateSpinOutcome(kind: CrateKind): {
     default:
       return {
         action: 'smash',
-        wumpaReward: 10,
+        wumpaReward: 1,
         extraLife: false,
         grantMask: false,
         setCheckpoint: false,
       };
   }
+}
+
+export interface DroppedWumpaPlacement {
+  targetX: number;
+  targetY: number;
+  targetZ: number;
+  arcPeak: number;
+  dropDuration: number;
+  pickupDelay: number;
+}
+
+export function computeDroppedWumpaPlacements(params: {
+  crateX: number;
+  crateY: number;
+  crateZ: number;
+  count: number;
+  platforms: ReadonlyArray<{ x: number; y: number; z: number; w: number; h: number; d: number }>;
+  playerX?: number;
+  playerZ?: number;
+}): DroppedWumpaPlacement[] {
+  const safeCount = Math.max(0, Math.floor(params.count));
+  if (safeCount === 0) return [];
+
+  let support: { x: number; y: number; z: number; w: number; h: number; d: number } | null = null;
+  let bestDist = Infinity;
+  for (const p of params.platforms) {
+    const hw = p.w * 0.5 + 0.65;
+    const hd = p.d * 0.5 + 0.65;
+    const dx = Math.abs(params.crateX - p.x);
+    const dz = Math.abs(params.crateZ - p.z);
+    if (dx <= hw && dz <= hd) {
+      const topY = p.y + p.h * 0.5;
+      const dy = Math.abs(topY - params.crateY);
+      if (dy < bestDist && topY <= params.crateY + 0.6) {
+        bestDist = dy;
+        support = p;
+      }
+    }
+  }
+
+  // Fallback for crates near narrow bridge edges or high stacks on any stage
+  if (!support) {
+    let bestScore = Infinity;
+    for (const p of params.platforms) {
+      const hw = p.w * 0.5 + 1.35;
+      const hd = p.d * 0.5 + 1.35;
+      const dx = Math.abs(params.crateX - p.x);
+      const dz = Math.abs(params.crateZ - p.z);
+      if (dx <= hw && dz <= hd) {
+        const topY = p.y + p.h * 0.5;
+        if (topY <= params.crateY + 1.25) {
+          const edgeDist = Math.hypot(Math.max(0, dx - p.w * 0.5), Math.max(0, dz - p.d * 0.5));
+          const score = edgeDist + Math.abs(params.crateY - topY) * 0.35;
+          if (score < bestScore) {
+            bestScore = score;
+            support = p;
+          }
+        }
+      }
+    }
+  }
+
+  let baseAngle = 0.38;
+  if (params.playerX !== undefined && params.playerZ !== undefined) {
+    const awayX = params.crateX - params.playerX;
+    const awayZ = params.crateZ - params.playerZ;
+    if (Math.hypot(awayX, awayZ) > 0.1) {
+      baseAngle = Math.atan2(awayZ, awayX) + (safeCount === 1 ? 0.42 : 0);
+    }
+  }
+
+  const out: DroppedWumpaPlacement[] = [];
+  for (let i = 0; i < safeCount; i++) {
+    const angle = safeCount === 1 ? baseAngle : baseAngle + (i / safeCount) * Math.PI * 2;
+    const radius = safeCount === 1 ? 0.42 : 0.44 + (i % 2) * 0.14;
+    let tx = params.crateX + Math.cos(angle) * radius;
+    let tz = params.crateZ + Math.sin(angle) * radius;
+    let ty = params.crateY + 0.55;
+
+    if (support) {
+      const padX = Math.max(0.22, support.w * 0.5 - 0.34);
+      const padZ = Math.max(0.22, support.d * 0.5 - 0.34);
+      tx = Math.max(support.x - padX, Math.min(support.x + padX, tx));
+      tz = Math.max(support.z - padZ, Math.min(support.z + padZ, tz));
+      ty = support.y + support.h * 0.5 + 0.55;
+    }
+
+    out.push({
+      targetX: tx,
+      targetY: ty,
+      targetZ: tz,
+      arcPeak: 1.15 + (i % 2) * 0.25,
+      dropDuration: 0.38 + (i % 3) * 0.04,
+      pickupDelay: 0.44,
+    });
+  }
+  return out;
 }
 
 export function computeTraumaShake(
@@ -506,7 +614,10 @@ export function isStageGoalReachable(stage: StageDef): {
   if (stage.kind !== 'platformer' || stage.platforms.length === 0) {
     return { reachable: true, maxStepGap: 0 };
   }
-  const plats = stage.platforms.filter((p) => p.kind !== 'switchBridge' && p.kind !== 'hollow');
+  const hasSwitchCrate = stage.crates.some((c) => c.kind === 'switch');
+  const plats = stage.platforms.filter(
+    (p) => (p.kind !== 'switchBridge' || hasSwitchCrate) && p.kind !== 'hollow',
+  );
   const startIdx = plats.findIndex((p) => {
     const hw = p.w / 2 + 0.5;
     const hd = p.d / 2 + 0.5;
@@ -535,11 +646,11 @@ export function isStageGoalReachable(stage: StageDef): {
   };
 
   const nodes: ReachNode[] = [
-    ...plats.map((p) => {
+    ...plats.flatMap((p) => {
       const ampY = p.kind === 'moving' && p.moveAxis === 'y' ? Math.abs(p.moveAmp ?? 0) : 0;
       const ampX = p.kind === 'moving' && p.moveAxis === 'x' ? Math.abs(p.moveAmp ?? 0) : 0;
       const ampZ = p.kind === 'moving' && p.moveAxis === 'z' ? Math.abs(p.moveAmp ?? 0) : 0;
-      return {
+      const baseNode: ReachNode = {
         x: p.x,
         z: p.z,
         hw: p.w / 2,
@@ -551,6 +662,18 @@ export function isStageGoalReachable(stage: StageDef): {
         isFlytrapBounce: false,
         isTurtleBounce: false,
       };
+      if (
+        (p.kind === 'driftLeaf' || p.kind === 'rideFloor') &&
+        ((p.rideVecX ?? 0) !== 0 || (p.rideVecZ ?? 0) !== 0)
+      ) {
+        const endNode: ReachNode = {
+          ...baseNode,
+          x: p.x + (p.rideVecX ?? 0),
+          z: p.z + (p.rideVecZ ?? 0),
+        };
+        return [baseNode, endNode];
+      }
+      return [baseNode];
     }),
     ...stage.enemies
       .filter((e) => e.kind === 'venusFlytrap' || (stage.id === 'road-to-nowhere' && e.kind === 'turtle'))
@@ -568,9 +691,30 @@ export function isStageGoalReachable(stage: StageDef): {
       })),
   ];
 
+  // Map plat indices -> node indices (startIdx/goalIdx must match `nodes`, not `plats`, after ride end nodes are inserted)
+  const platToNodeIdx: number[] = [];
+  const rideLinks = new Map<number, number[]>();
+  {
+    let ni = 0;
+    for (const p of plats) {
+      platToNodeIdx.push(ni);
+      if (
+        (p.kind === 'driftLeaf' || p.kind === 'rideFloor') &&
+        ((p.rideVecX ?? 0) !== 0 || (p.rideVecZ ?? 0) !== 0)
+      ) {
+        rideLinks.set(ni, [ni + 1]);
+        ni += 2;
+      } else {
+        ni += 1;
+      }
+    }
+  }
+  const startNodeIdx = platToNodeIdx[startIdx];
+  const goalNodeIdx = platToNodeIdx[goalIdx];
+
   const bestBottleneck = new Array<number>(nodes.length).fill(Infinity);
   const settled = new Array<boolean>(nodes.length).fill(false);
-  bestBottleneck[startIdx] = 0;
+  bestBottleneck[startNodeIdx] = 0;
 
   while (true) {
     let idx = -1;
@@ -582,11 +726,20 @@ export function isStageGoalReachable(stage: StageDef): {
       }
     }
     if (idx < 0) break;
-    if (idx === goalIdx) {
-      return { reachable: true, maxStepGap: bestBottleneck[goalIdx] };
+    if (idx === goalNodeIdx) {
+      return { reachable: true, maxStepGap: bestBottleneck[goalNodeIdx] };
     }
     settled[idx] = true;
     const a = nodes[idx];
+
+    const linked = rideLinks.get(idx);
+    if (linked) {
+      for (const target of linked) {
+        if (!settled[target] && bestBottleneck[idx] < bestBottleneck[target]) {
+          bestBottleneck[target] = bestBottleneck[idx];
+        }
+      }
+    }
 
     for (let j = 0; j < nodes.length; j++) {
       if (settled[j]) continue;
@@ -609,6 +762,89 @@ export function isStageGoalReachable(stage: StageDef): {
     }
   }
   return { reachable: false, maxStepGap: Infinity };
+}
+
+export function computeRidePlatformStep(params: {
+  startX: number;
+  startY: number;
+  startZ: number;
+  rideVecX: number;
+  rideVecZ: number;
+  rideSpeed: number;
+  progress: number;
+  triggered: boolean;
+  playerStanding: boolean;
+  dt: number;
+}): {
+  progress: number;
+  x: number;
+  y: number;
+  z: number;
+  triggered: boolean;
+  finished: boolean;
+} {
+  const triggered = params.triggered || params.playerStanding;
+  const dist = Math.hypot(params.rideVecX, params.rideVecZ);
+  let nextProgress = params.progress;
+  if (triggered && dist > 0.001 && nextProgress < 1) {
+    nextProgress = Math.min(1, nextProgress + (Math.max(0.5, params.rideSpeed) * params.dt) / dist);
+  }
+  return {
+    progress: nextProgress,
+    x: params.startX + params.rideVecX * nextProgress,
+    y: params.startY,
+    z: params.startZ + params.rideVecZ * nextProgress,
+    triggered,
+    finished: nextProgress >= 1,
+  };
+}
+
+export function evaluateRideObstacleHit(params: {
+  shape: 'dodge' | 'jump' | 'spin';
+  playerX: number;
+  playerY: number;
+  playerZ: number;
+  playerRadius: number;
+  playerHeight: number;
+  spinning: boolean;
+  obsX: number;
+  obsBaseY: number;
+  obsZ: number;
+  obsW: number;
+  obsH: number;
+  obsD: number;
+}): 'clear' | 'hit' | 'smash' {
+  const hw = params.obsW * 0.5;
+  const hd = params.obsD * 0.5;
+  const overlapX = Math.abs(params.playerX - params.obsX) < hw + params.playerRadius;
+  const overlapZ = Math.abs(params.playerZ - params.obsZ) < hd + params.playerRadius;
+  if (!overlapX || !overlapZ) return 'clear';
+
+  const obsTopY = params.obsBaseY + params.obsH;
+  if (params.playerY >= obsTopY - 0.14 || params.playerY + params.playerHeight <= params.obsBaseY + 0.05) {
+    return 'clear';
+  }
+  if (params.shape === 'spin' && params.spinning) {
+    return 'smash';
+  }
+  return 'hit';
+}
+
+export function computeCameraCutoutHidden(
+  objX: number,
+  objZ: number,
+  objTopY: number,
+  camZ: number,
+  playerX: number,
+  playerY: number,
+  playerZ: number,
+): boolean {
+  return (
+    objZ > playerZ + 1.2 &&
+    objZ < camZ + 1.6 &&
+    Math.abs(objX - playerX) < 10.5 &&
+    objTopY > playerY - 1.2
+  );
 }
 
 export type CrashExpression = 'grin' | 'scared' | 'shock';
@@ -843,6 +1079,7 @@ export function resolveHazardDeathStyle(kind: HazardKind): DeathStyle {
     case 'lavaGeyser':
     case 'firebar':
     case 'steamJet':
+    case 'fireHazard':
       return 'burn';
     case 'pendulumBlade':
     case 'ceilingSpike':
@@ -866,9 +1103,17 @@ export function resolveEnemyDeathStyle(kind: EnemyKind): DeathStyle {
     case 'magmaBat':
       return 'burn';
     case 'castleGuard':
+    case 'cloudKnight':
       return 'cameraSplat';
     case 'boar':
+    case 'yeti':
+    case 'crystalGolem':
       return 'squash';
+    case 'frostPenguin':
+    case 'geodeBeetle':
+      return 'spinFaint';
+    case 'windSprite':
+      return 'angel';
     case 'venusFlytrap':
       return 'eaten';
     case 'crab':
@@ -976,6 +1221,125 @@ export function doesShockCoilHitPlayer(
     playerTop >= beamBottom &&
     playerBottom <= beamTop
   );
+}
+
+/**
+ * Timed fire-burner obstacle modeled after shockCoil, with a noticeably slower cycle
+ * so players have generous safe time to land, read the flame, and jump to the next platform.
+ */
+export function getFireHazardState(
+  elapsedSec: number,
+  speed = 1.1,
+  phase = 0,
+): { active: boolean; warming: boolean; intensity: number } {
+  const cy = ((elapsedSec * speed + phase) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+  // Safe/off window: 0 .. 0.90*PI (~45% of cycle -> ~2.6s at speed=1.1)
+  // Warming ember telegraph: 0.90*PI .. 1.24*PI (~17% -> ~1.0s warning)
+  // Active roaring fire: 1.24*PI .. 2.00*PI (~38% -> ~2.1s active hazard)
+  const warming = cy >= Math.PI * 0.9 && cy < Math.PI * 1.24;
+  const active = cy >= Math.PI * 1.24;
+  const intensity = active
+    ? Math.min(1, (cy - Math.PI * 1.24) / (Math.PI * 0.14)) *
+      Math.min(1, (Math.PI * 2 - cy) / (Math.PI * 0.14))
+    : warming
+      ? ((cy - Math.PI * 0.9) / (Math.PI * 0.34)) * 0.35
+      : 0;
+  return {
+    active,
+    warming,
+    intensity: Math.max(0, Math.min(1, intensity)),
+  };
+}
+
+export function doesFireHazardHitPlayer(
+  playerX: number,
+  playerY: number,
+  playerZ: number,
+  fireX: number,
+  fireY: number,
+  fireZ: number,
+  length = 1.35,
+  active = true,
+): boolean {
+  if (!active) return false;
+  const halfSpan = Math.max(0.42, length * 0.5);
+  const playerBottom = playerY;
+  const playerTop = playerY + 1.8;
+  const flameBottom = fireY + 0.14;
+  const flameTop = fireY + 1.85;
+  return (
+    Math.abs(playerX - fireX) <= halfSpan + 0.25 &&
+    Math.abs(playerZ - fireZ) <= 0.78 &&
+    playerTop >= flameBottom &&
+    playerBottom <= flameTop
+  );
+}
+
+/**
+ * Pure timeline solver for the charred-black burn death sequence:
+ * Crash turns completely soot black (keeping ONLY his eyes normal), blinks twice,
+ * then crumbles into falling ashes leaving a smoking ash pile.
+ */
+export function computeBurnDeathState(
+  elapsedSec: number,
+  totalDuration = DEATH_SEQUENCE_DURATIONS.burn,
+): {
+  phase: 'flash' | 'blink' | 'ash';
+  charredBlack: boolean;
+  eyesVisible: boolean;
+  blinking: boolean;
+  blinkNumber: 0 | 1 | 2;
+  ashVisible: boolean;
+  crumbleProgress: number;
+  bodyVisible: boolean;
+  flameVisible: boolean;
+  eyeLookX: number;
+} {
+  const dur = Math.max(MIN_DEATH_SEQUENCE_SECONDS, totalDuration);
+  const ashStart = Math.min(dur - 0.95, 2.55);
+  if (elapsedSec < 0.42) {
+    return {
+      phase: 'flash',
+      charredBlack: true,
+      eyesVisible: true,
+      blinking: false,
+      blinkNumber: 0,
+      ashVisible: false,
+      crumbleProgress: 0,
+      bodyVisible: true,
+      flameVisible: true,
+      eyeLookX: 0,
+    };
+  }
+  if (elapsedSec < ashStart) {
+    const blink1 = elapsedSec >= 0.92 && elapsedSec < 1.12;
+    const blink2 = elapsedSec >= 1.56 && elapsedSec < 1.76;
+    return {
+      phase: 'blink',
+      charredBlack: true,
+      eyesVisible: true,
+      blinking: blink1 || blink2,
+      blinkNumber: blink2 ? 2 : blink1 ? 1 : 0,
+      ashVisible: false,
+      crumbleProgress: 0,
+      bodyVisible: true,
+      flameVisible: false,
+      eyeLookX: Math.sin((elapsedSec - 0.42) * 3.4) * 0.025,
+    };
+  }
+  const crumbleProgress = Math.max(0, Math.min(1, (elapsedSec - ashStart) / 0.55));
+  return {
+    phase: 'ash',
+    charredBlack: true,
+    eyesVisible: false,
+    blinking: false,
+    blinkNumber: 0,
+    ashVisible: true,
+    crumbleProgress,
+    bodyVisible: crumbleProgress < 0.35,
+    flameVisible: false,
+    eyeLookX: 0,
+  };
 }
 
 export function computeCrateSquashStretch(
@@ -1238,6 +1602,71 @@ export function stepShiftCheatSequence(
     return { nextBuffer: `S${letter}`, unlocked: false };
   }
   return { nextBuffer: shiftKey ? 'S' : '', unlocked: false };
+}
+
+export type CheatDirection = 'L' | 'R' | 'U' | 'D';
+
+export const HOLD_JUMP_SECRET_SEQUENCE: readonly CheatDirection[] = ['L', 'L', 'R', 'U'];
+
+export function extractCheatDirection(rawKey: string, rawCode: string): CheatDirection | null {
+  const code = (rawCode || '').trim();
+  const key = (rawKey || '').trim().toLowerCase();
+  if (code === 'ArrowLeft' || code === 'KeyA' || key === 'arrowleft' || key === 'a') return 'L';
+  if (code === 'ArrowRight' || code === 'KeyD' || key === 'arrowright' || key === 'd') return 'R';
+  if (code === 'ArrowUp' || code === 'KeyW' || key === 'arrowup' || key === 'w') return 'U';
+  if (code === 'ArrowDown' || code === 'KeyS' || key === 'arrowdown' || key === 's') return 'D';
+  return null;
+}
+
+export function extractStickFlickDirection(
+  moveX: number,
+  moveZ: number,
+  threshold = 0.55,
+): CheatDirection | null {
+  if (!Number.isFinite(moveX) || !Number.isFinite(moveZ)) return null;
+  if (Math.hypot(moveX, moveZ) < threshold) return null;
+  if (Math.abs(moveX) >= Math.abs(moveZ)) {
+    return moveX < 0 ? 'L' : 'R';
+  }
+  return moveZ < 0 ? 'U' : 'D';
+}
+
+export function stepHoldJumpDirectionCheat(
+  currentProgress: number,
+  dir: CheatDirection | null,
+  jumpHeld: boolean,
+  sequence: readonly CheatDirection[] = HOLD_JUMP_SECRET_SEQUENCE,
+): { nextProgress: number; unlocked: boolean } {
+  if (!jumpHeld || sequence.length === 0) {
+    return { nextProgress: 0, unlocked: false };
+  }
+  if (!dir) {
+    return { nextProgress: Math.max(0, Math.min(sequence.length - 1, currentProgress)), unlocked: false };
+  }
+  const safeProg = Math.max(0, Math.min(sequence.length - 1, currentProgress));
+  if (dir === sequence[safeProg]) {
+    const next = safeProg + 1;
+    if (next >= sequence.length) {
+      return { nextProgress: 0, unlocked: true };
+    }
+    return { nextProgress: next, unlocked: false };
+  }
+
+  // Overlap recovery (e.g. L, L, L, R, U while holding Jump keeps trailing ['L', 'L'] match)
+  const history = [...sequence.slice(0, safeProg), dir];
+  for (let len = Math.min(sequence.length - 1, history.length); len >= 1; len--) {
+    let matches = true;
+    for (let i = 0; i < len; i++) {
+      if (history[history.length - len + i] !== sequence[i]) {
+        matches = false;
+        break;
+      }
+    }
+    if (matches) {
+      return { nextProgress: len, unlocked: false };
+    }
+  }
+  return { nextProgress: 0, unlocked: false };
 }
 
 export function stepCheatCodeBuffer(
@@ -1589,6 +2018,360 @@ export function resolveBonusExitOutcome(params: {
   };
 }
 
+export type StandaloneBonusExitAction = 'restore_stage' | 'game_over' | 'bonus_clear';
+
+/**
+ * Determines what happens when leaving a bonus round.
+ * When launched standalone (e.g. from Post-Game with no parent stage snapshot),
+ * dying/losing transitions to Game Over instead of jumping to an unrelated level.
+ */
+export function resolveStandaloneBonusExit(params: {
+  hasReturnSnapshot: boolean;
+  reason: 'warp' | 'pit' | 'hazard';
+}): StandaloneBonusExitAction {
+  if (params.hasReturnSnapshot) {
+    return 'restore_stage';
+  }
+  return params.reason === 'warp' ? 'bonus_clear' : 'game_over';
+}
+
+export type BlackoutPhase = 'none' | 'fadeOut' | 'hold' | 'fadeIn';
+
+export interface BlackoutDurations {
+  fadeOut: number;
+  hold: number;
+  fadeIn: number;
+}
+
+export const DEFAULT_DEATH_BLACKOUT_DURATIONS: BlackoutDurations = {
+  fadeOut: 0.48,
+  hold: 0.72,
+  fadeIn: 0.56,
+};
+
+export interface BlackoutStepResult {
+  phase: BlackoutPhase;
+  timer: number;
+  swapped: boolean;
+  opacity: number;
+  shouldSwap: boolean;
+}
+
+/**
+ * Advances the classic Crash Bandicoot post-death blackout curtain:
+ * fadeOut (0 -> 1) -> hold on pure black (1, swaps scene midway) -> fadeIn (1 -> 0).
+ */
+export function stepBlackoutTransition(params: {
+  phase: BlackoutPhase;
+  timer: number;
+  swapped: boolean;
+  dt: number;
+  durations?: BlackoutDurations;
+}): BlackoutStepResult {
+  const dur = params.durations ?? DEFAULT_DEATH_BLACKOUT_DURATIONS;
+  const safeDt = Math.max(0, Number.isFinite(params.dt) ? params.dt : 0);
+
+  if (params.phase === 'none') {
+    return { phase: 'none', timer: 0, swapped: false, opacity: 0, shouldSwap: false };
+  }
+
+  let phase: BlackoutPhase = params.phase;
+  let timer = params.timer + safeDt;
+  let swapped = params.swapped;
+  let shouldSwap = false;
+
+  if (phase === 'fadeOut') {
+    if (timer >= dur.fadeOut) {
+      timer -= dur.fadeOut;
+      phase = 'hold';
+    }
+  }
+
+  if (phase === 'hold') {
+    if (!swapped && timer >= dur.hold * 0.42) {
+      swapped = true;
+      shouldSwap = true;
+    }
+    if (timer >= dur.hold) {
+      if (!swapped) {
+        swapped = true;
+        shouldSwap = true;
+      }
+      timer -= dur.hold;
+      phase = 'fadeIn';
+    }
+  }
+
+  if (phase === 'fadeIn') {
+    if (timer >= dur.fadeIn) {
+      return { phase: 'none', timer: 0, swapped: false, opacity: 0, shouldSwap };
+    }
+  }
+
+  let opacity = 0;
+  if (phase === 'fadeOut') {
+    opacity = Math.min(1, Math.max(0, timer / Math.max(0.01, dur.fadeOut)));
+  } else if (phase === 'hold') {
+    opacity = 1;
+  } else if (phase === 'fadeIn') {
+    opacity = Math.min(1, Math.max(0, 1 - timer / Math.max(0.01, dur.fadeIn)));
+  }
+
+  return { phase, timer, swapped, opacity, shouldSwap };
+}
+
+export interface GameOverSlamState {
+  lettersVisible: boolean;
+  lettersZ: number;
+  lettersY: number;
+  lettersScale: number;
+  lettersScaleX: number;
+  lettersScaleY: number;
+  lettersScaleZ: number;
+  lettersRotX: number;
+  lettersRotZ: number;
+  plaqueRecoilZ: number;
+  plaqueRecoilRotX: number;
+  camShakeX: number;
+  camShakeY: number;
+  justImpacted: boolean;
+  chaseActive: boolean;
+  chaseProgress: number; // 0 (left offscreen) -> 1 (right offscreen)
+}
+
+export const GAME_OVER_SLAM_DELAY = 0.52;
+export const GAME_OVER_SLAM_DURATION = 0.4;
+export const GAME_OVER_IMPACT_TIME = GAME_OVER_SLAM_DELAY + GAME_OVER_SLAM_DURATION;
+
+/**
+ * Pure choreography solver for the 3D PS1 Crash Bandicoot Game Over screen:
+ * 1) Empty curved wooden plaque appears first.
+ * 2) 3D extruded yellow "GAME OVER" letters hurtle dramatically onto the plaque
+ *    with exaggerated cartoon squash & stretch plus lively ongoing rubber flex.
+ * 3) Heavy impact recoils the plaque deep back, shakes the camera, and bursts sparks.
+ * 4) Real 3D Crash & Cortex sprint once across the bottom stage.
+ */
+export function computeGameOverSlamState(
+  elapsedSec: number,
+  prevElapsedSec = 0,
+  opts?: { fadeInActive?: boolean },
+): GameOverSlamState {
+  const t = Math.max(0, Number.isFinite(elapsedSec) ? elapsedSec : 0);
+  const prevT = Math.max(0, Number.isFinite(prevElapsedSec) ? prevElapsedSec : 0);
+  const delay = opts?.fadeInActive ? GAME_OVER_SLAM_DELAY + 0.16 : GAME_OVER_SLAM_DELAY;
+  const impactT = delay + GAME_OVER_SLAM_DURATION;
+
+  let lettersVisible = false;
+  let lettersZ = 0;
+  let lettersY = 0;
+  let lettersScale = 1;
+  let lettersScaleX = 1;
+  let lettersScaleY = 1;
+  let lettersScaleZ = 1;
+  let lettersRotX = 0;
+  let lettersRotZ = 0;
+
+  if (t >= delay && t < impactT) {
+    lettersVisible = true;
+    const u = Math.min(1, (t - delay) / GAME_OVER_SLAM_DURATION);
+    const easeIn = u * u * u;
+    lettersZ = (1 - easeIn) * 8.6;
+    lettersY = (1 - easeIn) * 1.45;
+    lettersScale = 1 + (1 - easeIn) * 2.25;
+    // Dramatic foreshortened zoom-in pitch & whirlwind spin before slamming onto plaque
+    lettersScaleX = lettersScale * (0.88 + easeIn * 0.12);
+    lettersScaleY = lettersScale * (1.16 - easeIn * 0.16);
+    lettersScaleZ = 1 + (1 - easeIn) * 1.15;
+    lettersRotX = (1 - easeIn) * -0.82;
+    lettersRotZ = Math.sin(u * Math.PI) * 0.32;
+  } else if (t >= impactT) {
+    lettersVisible = true;
+    const post = t - impactT;
+    // Dramatic opening squash-and-stretch on impact, then calm weighty PS1 idle flex
+    const squashWave = Math.exp(-post * 3.25) * Math.sin(post * 16.5);
+    const idleRamp = Math.min(1, post / 0.75);
+    const idlePulse = Math.sin(post * 2.6) * 0.032 * idleRamp;
+    const zBounce = Math.exp(-post * 4.5) * Math.sin(post * 18.0) * 0.38;
+
+    lettersZ = zBounce;
+    lettersY = Math.abs(squashWave) * 0.24 + Math.sin(post * 2.6) * 0.014 * idleRamp;
+    lettersScale = 1 - squashWave * 0.16;
+    lettersScaleX = 1 + squashWave * 0.54 + idlePulse;
+    lettersScaleY = 1 - squashWave * 0.46 - idlePulse * 0.9;
+    lettersScaleZ = 1 - squashWave * 0.48 + Math.cos(post * 2.6) * 0.04 * idleRamp;
+    lettersRotX = -squashWave * 0.38;
+    lettersRotZ = Math.sin(post * 4.6) * (0.14 * Math.exp(-post * 2.4) + 0.014);
+  }
+
+  let plaqueRecoilZ = 0;
+  let plaqueRecoilRotX = 0;
+  let camShakeX = 0;
+  let camShakeY = 0;
+
+  if (t >= impactT) {
+    const post = t - impactT;
+    if (post < 1.35) {
+      const env = Math.exp(-post * 4.6);
+      plaqueRecoilZ = -env * Math.cos(post * 14.5) * 0.8;
+      plaqueRecoilRotX = -env * Math.cos(post * 14.0) * 0.38;
+    }
+    if (post < 0.75) {
+      const sEnv = Math.exp(-post * 6.5);
+      camShakeX = Math.sin(post * 64) * 0.26 * sEnv;
+      camShakeY = Math.cos(post * 52) * 0.3 * sEnv;
+    }
+  }
+
+  const justImpacted = prevT < impactT && t >= impactT;
+
+  // One-shot 3D Cortex-chasing-Crash sprint across the stage (does NOT repeat over and over)
+  const firstChaseStart = impactT + 1.05;
+  const chaseDuration = 4.6;
+  const chaseEnd = firstChaseStart + chaseDuration;
+  let chaseActive = false;
+  let chaseProgress = 0;
+  if (t >= firstChaseStart && t <= chaseEnd) {
+    chaseActive = true;
+    chaseProgress = (t - firstChaseStart) / chaseDuration;
+  }
+
+  return {
+    lettersVisible,
+    lettersZ,
+    lettersY,
+    lettersScale,
+    lettersScaleX,
+    lettersScaleY,
+    lettersScaleZ,
+    lettersRotX,
+    lettersRotZ,
+    plaqueRecoilZ,
+    plaqueRecoilRotX,
+    camShakeX,
+    camShakeY,
+    justImpacted,
+    chaseActive,
+    chaseProgress,
+  };
+}
+
+/**
+ * Computes an invisible checkpoint right behind the 3rd (last) bonus token in a stage
+ * so touching/passing it silently saves Crash's restart point.
+ */
+export function computeInvisibleCheckpointBehindToken(
+  stage: Pick<StageDef, 'bonus' | 'bonusTokens' | 'platforms' | 'spawn' | 'goalX' | 'goalZ'>,
+): { x: number; y: number; z: number } | null {
+  if (stage.bonus) return null;
+  const tokens = stage.bonusTokens;
+  if (!tokens || tokens.length < BONUS_TOKENS_REQUIRED) return null;
+  const lastTok = tokens[tokens.length - 1];
+  const isHorizontalX =
+    Math.abs((stage.goalX ?? 0) - stage.spawn.x) > Math.abs(stage.goalZ - stage.spawn.z);
+
+  // Snap to the supporting platform right under tx/tz, or fallback to the last token's platform
+  const findSurfaceY = (px: number, pz: number, fallbackY: number): number => {
+    let bestY = -Infinity;
+    for (const p of stage.platforms) {
+      if (
+        p.kind === 'moving' ||
+        p.kind === 'switchBridge' ||
+        Math.abs(px - p.x) > p.w * 0.5 + 0.35 ||
+        Math.abs(pz - p.z) > p.d * 0.5 + 0.35
+      ) {
+        continue;
+      }
+      const top = p.y + p.h * 0.5;
+      if (top <= fallbackY + 2.5 && top > bestY) {
+        bestY = top;
+      }
+    }
+    return bestY > -Infinity ? bestY : Math.max(0, fallbackY - 0.8);
+  };
+
+  const offsets = [2.6, 1.4, 0.85];
+  for (const dist of offsets) {
+    const tx = isHorizontalX
+      ? lastTok.x + ((stage.goalX ?? 0) >= stage.spawn.x ? dist : -dist)
+      : lastTok.x;
+    const tz = isHorizontalX ? lastTok.z : lastTok.z - dist;
+    const ty = findSurfaceY(tx, tz, lastTok.y);
+    const onDirect = stage.platforms.some(
+      (p) =>
+        p.kind !== 'moving' &&
+        p.kind !== 'switchBridge' &&
+        Math.abs(tx - p.x) <= p.w * 0.5 &&
+        Math.abs(tz - p.z) <= p.d * 0.5 &&
+        Math.abs(p.y + p.h * 0.5 - ty) < 0.8,
+    );
+    if (onDirect) {
+      return { x: tx, y: ty + 0.15, z: tz };
+    }
+  }
+  return { x: lastTok.x, y: findSurfaceY(lastTok.x, lastTok.z, lastTok.y) + 0.15, z: lastTok.z };
+}
+
+/**
+ * Steps the Crash 1 bonus-loss HUD drain animation where Wumpa fruits, broken crates,
+ * and gained lives all count back down to 0 with falling HUD sprites.
+ */
+export function computeBonusLossDrainStep(params: {
+  fruits: number;
+  crates: number;
+  lives: number;
+  accum: number;
+  dt: number;
+  stepInterval?: number;
+}): {
+  nextFruits: number;
+  nextCrates: number;
+  nextLives: number;
+  nextAccum: number;
+  droppedFruit: boolean;
+  droppedCrate: boolean;
+  droppedLife: boolean;
+  allZero: boolean;
+} {
+  const interval = params.stepInterval ?? 0.08;
+  let { fruits, crates, lives } = params;
+  let accum = params.accum + params.dt;
+  let droppedFruit = false;
+  let droppedCrate = false;
+  let droppedLife = false;
+
+  if (fruits > 0 || crates > 0 || lives > 0) {
+    if (accum >= interval) {
+      accum -= interval;
+      if (fruits > 0) {
+        fruits -= 1;
+        droppedFruit = true;
+      }
+      if (crates > 0) {
+        crates -= 1;
+        droppedCrate = true;
+      }
+      if (lives > 0 && fruits <= 2 && crates <= 2) {
+        lives -= 1;
+        droppedLife = true;
+      } else if (lives > 0 && fruits === 0 && crates === 0) {
+        lives -= 1;
+        droppedLife = true;
+      }
+    }
+  }
+
+  return {
+    nextFruits: Math.max(0, fruits),
+    nextCrates: Math.max(0, crates),
+    nextLives: Math.max(0, lives),
+    nextAccum: accum,
+    droppedFruit,
+    droppedCrate,
+    droppedLife,
+    allZero: fruits <= 0 && crates <= 0 && lives <= 0,
+  };
+}
+
 export function computeDrowningDeathState(
   elapsedSec: number,
   durationSec = DEATH_SEQUENCE_DURATIONS.drowning,
@@ -1801,6 +2584,7 @@ export function computeGroundFrictionDamping(platformKind?: string): number {
 export function computeCrumbleShakeSeconds(stageId: StageId, platformKind?: string): number {
   if (platformKind === 'hollow') return 0.02;
   if (stageId === 'road-to-nowhere') return 0.34;
+  if (stageId === 'stormy-ascent') return 0.86;
   return 0.72;
 }
 
@@ -1831,6 +2615,107 @@ export function resolveTurtleStompOutcome(
     bounceVelocity: JUMP_VELOCITY * 0.85,
   };
 }
+export interface SpecialEnemyCycle {
+  phase: 'idle' | 'telegraph' | 'attack' | 'recover';
+  armored: boolean;
+  ringActive: boolean;
+  ringRadius: number;
+  jumpY: number;
+  slideOffsetFactor: number;
+  spinAngle: number;
+}
+
+/**
+ * Pure deterministic AI cycle helper for the 6 bespoke biome enemies:
+ * - yeti: leaps and ground-slams an expanding icy shockwave ring
+ * - frostPenguin: crouches to telegraph, then belly-slides rapidly across ice
+ * - cloudKnight: swoops forward behind a raised golden shield, then opens up
+ * - windSprite: bobs and pulses a knockback gust ring over sky gaps
+ * - crystalGolem: armored slam flash followed by vulnerable core recovery
+ * - geodeBeetle: curls into a spinning crystal wheel rolling along ledges
+ */
+export function computeSpecialEnemyCycle(
+  kind: 'yeti' | 'frostPenguin' | 'cloudKnight' | 'windSprite' | 'crystalGolem' | 'geodeBeetle',
+  timeSeconds: number,
+  speed = 1.0,
+  phaseOffset = 0,
+): SpecialEnemyCycle {
+  const period =
+    kind === 'yeti' ? 3.2 :
+    kind === 'frostPenguin' ? 2.8 :
+    kind === 'cloudKnight' ? 3.0 :
+    kind === 'windSprite' ? 2.9 :
+    kind === 'crystalGolem' ? 3.1 : 2.5;
+  const rate = Math.max(0.45, speed * 0.42);
+  const t = (((timeSeconds * rate + phaseOffset) % period) + period) % period;
+  const u = t / period;
+
+  if (kind === 'yeti') {
+    if (u < 0.36) return { phase: 'idle', armored: false, ringActive: false, ringRadius: 0, jumpY: 0, slideOffsetFactor: 0, spinAngle: 0 };
+    if (u < 0.56) {
+      const lu = (u - 0.36) / 0.2;
+      return { phase: 'telegraph', armored: false, ringActive: false, ringRadius: 0, jumpY: Math.sin(lu * Math.PI) * 1.85, slideOffsetFactor: 0, spinAngle: 0 };
+    }
+    if (u < 0.86) {
+      const ru = (u - 0.56) / 0.3;
+      return { phase: 'attack', armored: true, ringActive: true, ringRadius: 1.0 + ru * 3.8, jumpY: 0, slideOffsetFactor: 0, spinAngle: 0 };
+    }
+    return { phase: 'recover', armored: false, ringActive: false, ringRadius: 0, jumpY: 0, slideOffsetFactor: 0, spinAngle: 0 };
+  }
+
+  if (kind === 'frostPenguin') {
+    if (u < 0.28) return { phase: 'idle', armored: false, ringActive: false, ringRadius: 0, jumpY: 0, slideOffsetFactor: Math.sin(u * Math.PI * 4) * 0.08, spinAngle: 0 };
+    if (u < 0.42) return { phase: 'telegraph', armored: false, ringActive: false, ringRadius: 0, jumpY: 0, slideOffsetFactor: 0, spinAngle: 0 };
+    if (u < 0.78) {
+      const su = (u - 0.42) / 0.36;
+      return { phase: 'attack', armored: false, ringActive: false, ringRadius: 0, jumpY: 0, slideOffsetFactor: Math.sin(su * Math.PI) * (Math.floor((timeSeconds * rate + phaseOffset) / period) % 2 === 0 ? 1 : -1), spinAngle: 0 };
+    }
+    return { phase: 'recover', armored: false, ringActive: false, ringRadius: 0, jumpY: 0, slideOffsetFactor: 0, spinAngle: 0 };
+  }
+
+  if (kind === 'cloudKnight') {
+    if (u < 0.3) return { phase: 'idle', armored: false, ringActive: false, ringRadius: 0, jumpY: Math.sin(timeSeconds * 3.2) * 0.22, slideOffsetFactor: 0, spinAngle: 0 };
+    if (u < 0.46) return { phase: 'telegraph', armored: true, ringActive: false, ringRadius: 0, jumpY: 0.45, slideOffsetFactor: 0, spinAngle: 0 };
+    if (u < 0.76) {
+      const cu = (u - 0.46) / 0.3;
+      return { phase: 'attack', armored: true, ringActive: false, ringRadius: 0, jumpY: 0.28, slideOffsetFactor: Math.sin(cu * Math.PI * 2), spinAngle: 0 };
+    }
+    return { phase: 'recover', armored: false, ringActive: false, ringRadius: 0, jumpY: 0.1, slideOffsetFactor: 0, spinAngle: 0 };
+  }
+
+  if (kind === 'windSprite') {
+    if (u < 0.4) return { phase: 'idle', armored: false, ringActive: false, ringRadius: 0, jumpY: Math.sin(timeSeconds * 3.5) * 0.45, slideOffsetFactor: 0, spinAngle: timeSeconds * 4.5 };
+    if (u < 0.54) return { phase: 'telegraph', armored: false, ringActive: false, ringRadius: 0, jumpY: 0.65, slideOffsetFactor: 0, spinAngle: timeSeconds * 9.5 };
+    if (u < 0.85) {
+      const gu = (u - 0.54) / 0.31;
+      return { phase: 'attack', armored: false, ringActive: true, ringRadius: 0.9 + gu * 3.5, jumpY: 0.5, slideOffsetFactor: 0, spinAngle: timeSeconds * 14.0 };
+    }
+    return { phase: 'recover', armored: false, ringActive: false, ringRadius: 0, jumpY: 0.2, slideOffsetFactor: 0, spinAngle: timeSeconds * 4.5 };
+  }
+
+  if (kind === 'crystalGolem') {
+    if (u < 0.34) return { phase: 'idle', armored: false, ringActive: false, ringRadius: 0, jumpY: 0, slideOffsetFactor: 0, spinAngle: 0 };
+    if (u < 0.52) return { phase: 'telegraph', armored: true, ringActive: false, ringRadius: 0, jumpY: 0.3, slideOffsetFactor: 0, spinAngle: 0 };
+    if (u < 0.8) {
+      const gu = (u - 0.52) / 0.28;
+      return { phase: 'attack', armored: true, ringActive: true, ringRadius: 1.0 + gu * 3.2, jumpY: 0, slideOffsetFactor: 0, spinAngle: 0 };
+    }
+    return { phase: 'recover', armored: false, ringActive: false, ringRadius: 0, jumpY: 0, slideOffsetFactor: 0, spinAngle: 0 };
+  }
+
+  // geodeBeetle: curls into a spinning magenta crystal wheel and rolls back & forth
+  const rolling = u >= 0.22 && u < 0.82;
+  return {
+    phase: rolling ? 'attack' : u < 0.22 ? 'telegraph' : 'recover',
+    armored: false,
+    ringActive: false,
+    ringRadius: 0,
+    jumpY: 0,
+    slideOffsetFactor: Math.sin(timeSeconds * Math.max(1.2, speed * 0.72) + phaseOffset),
+    spinAngle: rolling ? timeSeconds * 14.0 : 0,
+  };
+}
+
 export const PROGRESS_STORAGE_KEY = 'bandicoot-progress-v1';
 export const OPTIONS_STORAGE_KEY = 'bandicoot-options-v1';
 
@@ -1841,6 +2726,7 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   cameraShake: true,
   muted: false,
   touchControls: 'auto',
+  perfMode: 'auto',
 };
 
 export const MAIN_CAMPAIGN_STAGE_ORDER: readonly StageId[] = [
@@ -1859,23 +2745,26 @@ export const MAIN_CAMPAIGN_STAGE_ORDER: readonly StageId[] = [
 ];
 
 export const STAGE_RELIC_TARGETS: Record<StageId, StageRelicTargets> = {
-  'ch1-level': { platinum: 42, gold: 58, sapphire: 82 },
+  'ch1-level': { platinum: 108, gold: 142, sapphire: 192 },
   'ch1-boss': { platinum: 18, gold: 28, sapphire: 45 },
-  'ch2-level': { platinum: 48, gold: 65, sapphire: 92 },
+  'ch2-level': { platinum: 122, gold: 158, sapphire: 212 },
   'ch2-boss': { platinum: 22, gold: 34, sapphire: 52 },
-  'ch3-level': { platinum: 50, gold: 68, sapphire: 95 },
+  'ch3-level': { platinum: 116, gold: 152, sapphire: 204 },
   'ch3-boss': { platinum: 28, gold: 42, sapphire: 62 },
-  'ch4-level': { platinum: 52, gold: 72, sapphire: 102 },
+  'ch4-level': { platinum: 120, gold: 156, sapphire: 210 },
   'ch4-boss': { platinum: 36, gold: 52, sapphire: 78 },
-  'toxic-level': { platinum: 54, gold: 75, sapphire: 105 },
+  'toxic-level': { platinum: 124, gold: 160, sapphire: 214 },
   'toxic-boss': { platinum: 38, gold: 55, sapphire: 82 },
-  'ch5-level': { platinum: 56, gold: 78, sapphire: 110 },
+  'ch5-level': { platinum: 128, gold: 165, sapphire: 220 },
   'ch5-boss': { platinum: 34, gold: 50, sapphire: 74 },
   'stormy-ascent': { platinum: 78, gold: 105, sapphire: 145 },
   'road-to-nowhere': { platinum: 64, gold: 88, sapphire: 125 },
   'bonus-tawna': { platinum: 18, gold: 28, sapphire: 42 },
   'bonus-brio': { platinum: 20, gold: 30, sapphire: 46 },
   'bonus-cortex': { platinum: 22, gold: 32, sapphire: 48 },
+  'side-coconut-run': { platinum: 72, gold: 96, sapphire: 132 },
+  'side-slime-lab': { platinum: 70, gold: 94, sapphire: 130 },
+  'side-shadow-keep': { platinum: 68, gold: 92, sapphire: 128 },
 };
 
 export function relicRank(tier: RelicTier | undefined): number {
@@ -1930,6 +2819,189 @@ export function resolveStageMusicTheme(stage: Pick<StageDef, 'kind' | 'theme'>):
   return stage.kind === 'boss' ? 'boss' : stage.theme;
 }
 
+export const POST_GAME_TURBO_STORAGE_KEY = 'bandicoot-postgame-turbo-v1';
+export const BASE_PLAYER_MOVE_SPEED = 9.5;
+export const POST_GAME_TURBO_MULTIPLIER = 1.25;
+
+export function computePlayerMoveSpeed(
+  turboMode: boolean,
+  baseSpeed = BASE_PLAYER_MOVE_SPEED,
+): number {
+  return turboMode ? baseSpeed * POST_GAME_TURBO_MULTIPLIER : baseSpeed;
+}
+
+export const BONUS_STAGE_IDS: readonly StageId[] = [
+  'bonus-tawna',
+  'bonus-brio',
+  'bonus-cortex',
+];
+
+export const SECRET_STAGE_IDS: readonly StageId[] = [
+  'stormy-ascent',
+  'road-to-nowhere',
+];
+
+export const MAIN_BOSS_STAGE_IDS: readonly StageId[] = [
+  'ch1-boss',
+  'ch2-boss',
+  'ch3-boss',
+  'ch4-boss',
+  'toxic-boss',
+  'ch5-boss',
+];
+
+export const POSTGAME_SIDE_STAGE_IDS: readonly StageId[] = [
+  'side-coconut-run',
+  'side-slime-lab',
+  'side-shadow-keep',
+];
+
+export const MAIN_PLATFORMER_STAGE_IDS: readonly StageId[] = [
+  'ch1-level',
+  'ch2-level',
+  'ch3-level',
+  'ch4-level',
+  'toxic-level',
+  'ch5-level',
+];
+
+export function isCampaignCompleted(progress: ProgressMap): boolean {
+  return Boolean(progress['ch5-boss']?.cleared);
+}
+
+export interface PostGameMasterySummary {
+  campaignCompleted: boolean;
+  mainClearedCount: number;
+  mainTotalCount: number;
+  mainGemsCount: number;
+  mainGemsTotal: number;
+  mainRelicsCount: number;
+  mainRelicsTotal: number;
+  goldOrBetterCount: number;
+  platinumCount: number;
+  secretsClearedCount: number;
+  secretsTotalCount: number;
+  sideClearedCount: number;
+  sideTotalCount: number;
+  completionPct: number;
+  nextGemStageId: StageId | null;
+  nextRelicStageId: StageId | null;
+  nextSecretStageId: StageId | null;
+  nextSideStageId: StageId | null;
+  nextBossStageId: StageId;
+}
+
+export function computePostGameMastery(
+  progress: ProgressMap,
+  secrets: { stormyUnlocked: boolean; roadUnlocked: boolean } = {
+    stormyUnlocked: false,
+    roadUnlocked: false,
+  },
+): PostGameMasterySummary {
+  const mainTotalCount = MAIN_CAMPAIGN_STAGE_ORDER.length;
+  const mainGemsTotal = MAIN_CAMPAIGN_STAGE_ORDER.length;
+  const mainRelicsTotal = MAIN_CAMPAIGN_STAGE_ORDER.length;
+  const secretsTotalCount = SECRET_STAGE_IDS.length;
+
+  let mainClearedCount = 0;
+  let mainGemsCount = 0;
+  let mainRelicsCount = 0;
+  let goldOrBetterCount = 0;
+  let platinumCount = 0;
+
+  for (const id of MAIN_CAMPAIGN_STAGE_ORDER) {
+    const stat = progress[id];
+    if (stat?.cleared) mainClearedCount += 1;
+    if (stat?.gemEarned) mainGemsCount += 1;
+    const rank = relicRank(stat?.relic);
+    if (rank >= 1) mainRelicsCount += 1;
+    if (rank >= 2) goldOrBetterCount += 1;
+    if (rank >= 3) platinumCount += 1;
+  }
+
+  let secretsClearedCount = 0;
+  let secretExtras = 0;
+  for (const sid of SECRET_STAGE_IDS) {
+    const stat = progress[sid];
+    if (stat?.cleared) {
+      secretsClearedCount += 1;
+      secretExtras += 1;
+    }
+    if (stat?.gemEarned) {
+      secretExtras += 1;
+    }
+  }
+
+  // Classic Bandicoot percentage: up to 100% across main clears + gems + relics, plus +5% for secret mastery (up to 105%)
+  const mainScore = mainClearedCount + mainGemsCount + mainRelicsCount;
+  const basePct = Math.round((mainScore / (mainTotalCount * 3)) * 100);
+  const bonusPct = Math.min(5, Math.round((secretExtras / (secretsTotalCount * 2)) * 5));
+  const completionPct = basePct + bonusPct;
+
+  const nextGemStageId =
+    MAIN_PLATFORMER_STAGE_IDS.find((id) => !progress[id]?.gemEarned) ??
+    (secrets.stormyUnlocked && !progress['stormy-ascent']?.gemEarned
+      ? 'stormy-ascent'
+      : secrets.roadUnlocked && !progress['road-to-nowhere']?.gemEarned
+        ? 'road-to-nowhere'
+        : null);
+
+  // Encourage players toward at least Sapphire first, then upgrading to Gold Relics
+  const nextRelicStageId =
+    MAIN_CAMPAIGN_STAGE_ORDER.find((id) => relicRank(progress[id]?.relic) < 1) ??
+    MAIN_CAMPAIGN_STAGE_ORDER.find((id) => relicRank(progress[id]?.relic) < 2) ??
+    MAIN_CAMPAIGN_STAGE_ORDER.find((id) => relicRank(progress[id]?.relic) < 3) ??
+    null;
+
+  const unlockedSecrets: StageId[] = [
+    ...(secrets.stormyUnlocked ? (['stormy-ascent'] as const) : []),
+    ...(secrets.roadUnlocked ? (['road-to-nowhere'] as const) : []),
+  ];
+  const nextSecretStageId =
+    unlockedSecrets.find((id) => !progress[id]?.cleared) ??
+    unlockedSecrets.find((id) => !progress[id]?.gemEarned) ??
+    unlockedSecrets[0] ??
+    null;
+
+  let sideClearedCount = 0;
+  for (const sid of POSTGAME_SIDE_STAGE_IDS) {
+    if (progress[sid]?.cleared) {
+      sideClearedCount += 1;
+    }
+  }
+  const sideTotalCount = POSTGAME_SIDE_STAGE_IDS.length;
+  const nextSideStageId =
+    POSTGAME_SIDE_STAGE_IDS.find((id) => !progress[id]?.cleared) ??
+    POSTGAME_SIDE_STAGE_IDS.find((id) => !progress[id]?.gemEarned) ??
+    POSTGAME_SIDE_STAGE_IDS[0] ??
+    null;
+
+  const nextBossStageId =
+    MAIN_BOSS_STAGE_IDS.find((id) => relicRank(progress[id]?.relic) < 2) ?? 'ch1-boss';
+
+  return {
+    campaignCompleted: isCampaignCompleted(progress),
+    mainClearedCount,
+    mainTotalCount,
+    mainGemsCount,
+    mainGemsTotal,
+    mainRelicsCount,
+    mainRelicsTotal,
+    goldOrBetterCount,
+    platinumCount,
+    secretsClearedCount,
+    secretsTotalCount,
+    sideClearedCount,
+    sideTotalCount,
+    completionPct,
+    nextGemStageId,
+    nextRelicStageId,
+    nextSecretStageId,
+    nextSideStageId,
+    nextBossStageId,
+  };
+}
+
 export function parseSavedOptions(raw: string | null): GameOptions {
   if (!raw) return { ...DEFAULT_GAME_OPTIONS };
   try {
@@ -1941,6 +3013,9 @@ export function parseSavedOptions(raw: string | null): GameOptions {
     const tc = obj.touchControls;
     const touchControls: TouchControlsMode =
       tc === 'on' || tc === 'off' || tc === 'auto' ? tc : DEFAULT_GAME_OPTIONS.touchControls;
+    const perfMode: PerfMode = isPerfMode(obj.perfMode)
+      ? obj.perfMode
+      : DEFAULT_GAME_OPTIONS.perfMode;
     return {
       ps1Dither: typeof obj.ps1Dither === 'boolean' ? obj.ps1Dither : DEFAULT_GAME_OPTIONS.ps1Dither,
       vertexJitter:
@@ -1951,6 +3026,7 @@ export function parseSavedOptions(raw: string | null): GameOptions {
         typeof obj.cameraShake === 'boolean' ? obj.cameraShake : DEFAULT_GAME_OPTIONS.cameraShake,
       muted: typeof obj.muted === 'boolean' ? obj.muted : DEFAULT_GAME_OPTIONS.muted,
       touchControls,
+      perfMode,
     };
   } catch {
     return { ...DEFAULT_GAME_OPTIONS };
@@ -1996,6 +3072,7 @@ export function mergeStageProgress(
   stageId: StageId,
   gemEarned: boolean,
   elapsedSeconds: number,
+  awardRelic = true,
 ): ProgressMap {
   const cur = prev[stageId];
   const validElapsed =
@@ -2004,7 +3081,8 @@ export function mergeStageProgress(
     cur?.bestTime != null && validElapsed != null
       ? Math.min(cur.bestTime, validElapsed)
       : cur?.bestTime ?? validElapsed;
-  const runRelic = validElapsed != null ? computeRelicTier(stageId, validElapsed) : 'none';
+  const runRelic =
+    awardRelic && validElapsed != null ? computeRelicTier(stageId, validElapsed) : 'none';
   const curRelic: RelicTier = cur?.relic ?? 'none';
   const highestRelic: RelicTier =
     relicRank(runRelic) >= relicRank(curRelic) ? runRelic : curRelic;

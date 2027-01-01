@@ -37,27 +37,26 @@ export function patchPs1Shader(material: THREE.Material): void {
 
     shader.fragmentShader =
       `uniform float uDitherStrength;
-      mat4 bayerMat = mat4(
-        0.0, 12.0, 3.0, 15.0,
-        8.0,  4.0, 11.0, 7.0,
-        2.0, 14.0, 1.0, 13.0,
-       10.0,  6.0, 9.0, 5.0
-      );
+      float ps1Bayer2x2(float u, float v) {
+        return 2.0 * u + 3.0 * v - 4.0 * u * v;
+      }
       float ps1Bayer4x4(vec2 coord) {
         vec2 p = mod(floor(coord), 4.0);
-        return (bayerMat[int(p.x)][int(p.y)] / 16.0) - 0.46875;
+        vec2 lo = mod(p, 2.0);
+        vec2 hi = floor(p * 0.5);
+        return (4.0 * ps1Bayer2x2(lo.x, lo.y) + ps1Bayer2x2(hi.x, hi.y)) * 0.0625 - 0.46875;
       }\n` +
       shader.fragmentShader.replace(
         '#include <dithering_fragment>',
         `#include <dithering_fragment>
         if (uDitherStrength > 0.5) {
           float bayer = ps1Bayer4x4(gl_FragCoord.xy);
-          float levels = 22.0;
+          const float levels = 22.0;
           gl_FragColor.rgb = clamp(floor(gl_FragColor.rgb * levels + bayer + 0.5) / levels, 0.0, 1.0);
         }`,
       );
   };
-  material.customProgramCacheKey = () => 'ps1_retro_v2';
+  material.customProgramCacheKey = () => 'ps1_retro_v3';
 }
 
 export interface Ps1MaterialOptions {

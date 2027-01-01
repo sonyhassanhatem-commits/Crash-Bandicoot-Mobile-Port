@@ -1,4 +1,5 @@
 import React from 'react';
+import { Ps1Text3d } from './Ps1Text3d';
 
 export const SpinWhirlSvg: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
   <svg viewBox="0 0 28 28" className={className} aria-hidden="true">
@@ -149,27 +150,20 @@ export const Ps1TactileButton: React.FC<Ps1TactileButtonProps> = ({
   return (
     <button
       type="button"
-      className={`group rounded-lg cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ffe36e] flex items-center justify-center gap-2.5 min-h-[46px] px-4 py-2.5 ${TONE_CLASS[tone]} ${className}`}
+      className={`group rounded-lg cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ffe36e] flex items-center justify-center gap-2.5 min-h-[44px] px-4 py-2 ${TONE_CLASS[tone]} ${className}`}
       {...rest}
     >
-      {/* Decorative carved brass corner rivets */}
-      <span
-        aria-hidden="true"
-        className="absolute top-1.5 left-1.5 w-1.5 h-1.5 rounded-full bg-[#ffd666]/65 border border-[#1c0b02]/75 pointer-events-none"
-      />
-      <span
-        aria-hidden="true"
-        className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#ffd666]/65 border border-[#1c0b02]/75 pointer-events-none"
-      />
       {icon && <span className="shrink-0 drop-shadow-[0_2px_0_#140802]">{icon}</span>}
       <span className="flex flex-col items-center leading-tight min-w-0">
-        <span className="font-display tracking-wide ps1-outline-sm whitespace-nowrap truncate max-w-full">
-          {children}
-        </span>
-        {subtitle && (
-          <span className="font-mono text-[10px] font-bold tracking-wider text-[#fff2c2]/90 ps1-outline-sm whitespace-nowrap truncate max-w-full">
-            {subtitle}
+        {typeof children === 'string' ? (
+          <Ps1Text3d text={children} color="gold" size="sm" arched={false} />
+        ) : (
+          <span className="ps1-3d-sm ps1-3d-cream whitespace-nowrap truncate max-w-full">
+            {children}
           </span>
+        )}
+        {subtitle && (
+          <Ps1Text3d text={subtitle} color="cream" size="xs" arched={false} className="mt-0.5" />
         )}
       </span>
     </button>

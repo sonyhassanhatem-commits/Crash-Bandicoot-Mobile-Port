@@ -1,13 +1,25 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Ps1MenuList3d, type Ps1MenuItem } from './Ps1MenuList3d';
 import { TitleLogo3d } from './TitleLogo3d';
+import { Ps1Text3d } from './Ps1Text3d';
 import { useCompactViewport } from './useCompactViewport';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface TitleScreenProps {
   onStart: () => void;
   continueStageTitle?: string | null;
   onContinue?: () => void;
+  campaignCompleted?: boolean;
+  onOpenPostGame?: () => void;
   onOpenChapters: () => void;
+  onOpenMemoryCard: () => void;
+  activeSlotSummary?: {
+    slotId: number;
+    empty: boolean;
+    completionPct: number;
+    gemsCount: number;
+    relicsCount: number;
+  };
   onOpenOptions: () => void;
   onWatchIntro: () => void;
   anyModalOpen: boolean;
@@ -17,7 +29,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onStart,
   continueStageTitle = null,
   onContinue,
+  campaignCompleted = false,
+  onOpenPostGame,
   onOpenChapters,
+  onOpenMemoryCard,
+  activeSlotSummary,
   onOpenOptions,
   onWatchIntro,
   anyModalOpen,
@@ -27,7 +43,22 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
   const items: Ps1MenuItem[] = useMemo(() => {
     const list: Ps1MenuItem[] = [];
-    if (continueStageTitle && onContinue) {
+    if (campaignCompleted && onOpenPostGame) {
+      list.push({
+        id: 'postgame',
+        label3d: 'POST-GAME',
+        ariaLabel: 'Post-Game Hub',
+        isStart: true,
+        action: onOpenPostGame,
+      });
+      list.push({
+        id: 'new-game',
+        label3d: 'NEW GAME',
+        ariaLabel: 'New Game',
+        isStart: false,
+        action: onStart,
+      });
+    } else if (continueStageTitle && onContinue) {
       list.push({
         id: 'continue',
         label3d: 'CONTINUE',
@@ -72,7 +103,16 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       },
     );
     return list;
-  }, [continueStageTitle, onContinue, onStart, onOpenChapters, onOpenOptions, onWatchIntro]);
+  }, [
+    campaignCompleted,
+    onOpenPostGame,
+    continueStageTitle,
+    onContinue,
+    onStart,
+    onOpenChapters,
+    onOpenOptions,
+    onWatchIntro,
+  ]);
 
   useEffect(() => {
     setSelectedIndex((prev) => Math.min(prev, Math.max(0, items.length - 1)));
@@ -95,6 +135,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [anyModalOpen, items, selectedIndex]);
+
+  const slotLabel = activeSlotSummary
+    ? activeSlotSummary.empty
+      ? `SLOT ${activeSlotSummary.slotId} · EMPTY`
+      : `SLOT ${activeSlotSummary.slotId} · ${activeSlotSummary.completionPct}%`
+    : 'SLOT 1';
 
   if (isCompactPort) {
     const fiveRows = items.length >= 5;
@@ -124,6 +170,21 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 : 'h-[160px] sm:h-[192px] [@media(max-height:500px)]:h-[154px]'
             } pointer-events-auto`}
           />
+
+          <button
+            type="button"
+            data-testid="title-memory-card-btn"
+            aria-label="Memory Card Manager"
+            onClick={onOpenMemoryCard}
+            className="pointer-events-auto mt-2 flex flex-col items-center gap-0.5 cursor-pointer transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 rounded px-2 py-0.5"
+          >
+            <Ps1Text3d text="MEMORY CARD" color="gold" size="sm" arched={false} />
+            <Ps1Text3d text={slotLabel} color="cream" size="xs" arched={false} />
+          </button>
+
+          <div className="mt-1">
+            <PWAInstallButton compact />
+          </div>
         </div>
       </div>
     );
@@ -131,6 +192,29 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
   return (
     <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-6 md:p-10">
+      {/* Top-Right Clean Floating Real-3D Memory Card Trigger */}
+      <div className="fixed top-6 right-6 md:top-8 md:right-10 pointer-events-auto">
+        <button
+          type="button"
+          data-testid="title-memory-card-btn"
+          aria-label="Memory Card Manager"
+          onClick={onOpenMemoryCard}
+          className="flex flex-col items-end gap-1 cursor-pointer transition-transform hover:scale-105 active:translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 rounded px-2 py-1"
+        >
+          <Ps1Text3d text="MEMORY CARD" color="gold" size="md" arched={false} />
+          <Ps1Text3d
+            text={
+              activeSlotSummary && !activeSlotSummary.empty
+                ? `${slotLabel} · ${activeSlotSummary.gemsCount}G · ${activeSlotSummary.relicsCount}R`
+                : slotLabel
+            }
+            color="cream"
+            size="xs"
+            arched={false}
+          />
+        </button>
+      </div>
+
       {/* Upper-Left/Center 3D Wooden Plank Title Sign + True 3D PS1 Extruded Menu Typography */}
       <div className="w-full flex flex-col items-start md:pl-8 pt-2">
         <TitleLogo3d />
@@ -149,11 +233,15 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         />
       </div>
 
-      {/* Bottom Safe-Margin Single-Line Control Hint */}
-      <div className="w-full flex justify-start md:pl-8 pb-1">
-        <p className="inline-block px-3 py-1 bg-[#1c0e06]/85 border-2 border-[#8c521b] font-mono text-xs md:text-sm text-amber-100 ps1-outline-sm tracking-wide">
-          WASD / Arrows / D-Pad Move · Space / Cross / A Jump · F / □ / ○ Spin · Esc / Start Pause
-        </p>
+      {/* Bottom Safe-Margin Real-3D Control Hint + Subtle Install Button */}
+      <div className="w-full flex items-center justify-between md:pl-8 pb-1">
+        <Ps1Text3d
+          text="WASD MOVE · SPACE JUMP · F SPIN · ESC PAUSE"
+          color="cream"
+          size="sm"
+          arched={false}
+        />
+        <PWAInstallButton />
       </div>
     </div>
   );

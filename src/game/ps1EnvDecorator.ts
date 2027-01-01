@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { PlatformDef, StageDef, StageTheme } from './types';
 import type { Ps1TextureSet } from './textures';
 import { createPs1Material } from './ps1Shader';
+import { getCreekRiverSurfaceY } from './rules';
 
 /** Deterministic seeded PRNG so dense PS1 clutter stays identical across restarts. */
 function makeRng(seed: number): () => number {
@@ -168,6 +169,154 @@ function getThemePalette(theme: StageTheme, tex: Ps1TextureSet): ThemePalette {
         chasmPillarCapTint: 0x6e3ca8,
         canopyWallColor: 0x140f26,
       };
+    case 'arctic':
+      return {
+        cliffMap: tex.icePlank,
+        cliffTint: 0xdff6ff,
+        stoneMap: tex.stone,
+        stoneTint: 0x99cfe8,
+        grassTint: 0xf0fbff,
+        skirtColor: 0xd6f3ff,
+        useFoliage: false,
+        useMagenta: false,
+        useStoneWheels: false,
+        pitAccent: 0x49d4ff,
+        pitEmissive: 0x1278a8,
+        pitEmissiveInt: 0.48,
+        chasmPillarCapTint: 0xe6f9ff,
+        canopyWallColor: 0x163f59,
+      };
+    case 'sky':
+      return {
+        cliffMap: tex.stone,
+        cliffTint: 0xf2d9b8,
+        stoneMap: tex.stone,
+        stoneTint: 0xfff0d9,
+        grassTint: 0xf7c96a,
+        skirtColor: 0xffe4ad,
+        useFoliage: false,
+        useMagenta: false,
+        useStoneWheels: true,
+        pitAccent: 0xffb347,
+        pitEmissive: 0x8c4a08,
+        pitEmissiveInt: 0.42,
+        chasmPillarCapTint: 0xffcf70,
+        canopyWallColor: 0x5c3452,
+      };
+    case 'crystal':
+      return {
+        cliffMap: tex.obsidian,
+        cliffTint: 0x3b2d6b,
+        stoneMap: tex.obsidian,
+        stoneTint: 0x4c3a85,
+        grassTint: 0x30d4e0,
+        skirtColor: 0x6ef0ff,
+        useFoliage: false,
+        useMagenta: false,
+        useStoneWheels: false,
+        pitAccent: 0xff49d8,
+        pitEmissive: 0x9e128a,
+        pitEmissiveInt: 0.72,
+        chasmPillarCapTint: 0x45f2ff,
+        canopyWallColor: 0x110b29,
+      };
+  }
+}
+
+/**
+ * Adds authentic Aztec relief pilasters, stone wheels, torches, bromeliads and battlements
+ * framing each terrace of Sunset Vista's 2D marathon ascent (matching image_4b341adc.png & image_246fff6a.png).
+ */
+function decorateSunsetVistaEdges(
+  def: StageDef,
+  textures: Ps1TextureSet,
+  mats: EnvMaterials,
+  group: THREE.Group,
+  rng: () => number,
+): void {
+  const sandstoneMat = createPs1Material({
+    map: textures.stone,
+    color: 0x7d8476,
+    roughness: 0.92,
+  });
+  const trimMat = createPs1Material({
+    map: textures.sunsetTrim,
+    color: 0xbda38e,
+    roughness: 0.86,
+  });
+  const mossMat = createPs1Material({
+    map: textures.grass,
+    color: 0x5ca82e,
+    roughness: 0.9,
+  });
+
+  // Place sparse weathered temple ruins, carved stone wheels & clinging moss ONLY beside open solid terraces
+  // (never inside ruin bay walls or behind fireHazard bridges so walls stay clean and flames pop clearly!)
+  const hasFireNear = (x: number, w: number) =>
+    def.hazards.some((h) => h.kind === 'fireHazard' && Math.abs(h.x - x) < w * 0.6 + (h.length ?? 4) * 0.5);
+  const inRuinBay = (x: number) =>
+    (x >= -8 && x <= 18) ||
+    (x >= 40 && x <= 68) ||
+    (x >= 108 && x <= 122) ||
+    (x >= 182 && x <= 198) ||
+    (x >= 248 && x <= 286) ||
+    (x >= 323 && x <= 339) ||
+    (x >= 402 && x <= 426);
+
+  const solidPlats = def.platforms.filter(
+    (p) =>
+      p.kind !== 'moving' &&
+      p.kind !== 'crumbling' &&
+      !p.id.includes('oct') &&
+      p.w >= 5.0 &&
+      !inRuinBay(p.x) &&
+      !hasFireNear(p.x, p.w),
+  );
+  const pilasterGeo = new THREE.BoxGeometry(1.15, 7.6, 1.0);
+  const capGeo = new THREE.BoxGeometry(1.65, 0.52, 1.25);
+  const mossCapGeo = new THREE.BoxGeometry(1.78, 0.24, 1.32);
+
+  for (let i = 0; i < solidPlats.length; i++) {
+    const p = solidPlats[i];
+    if (i % 2 === 1) continue;
+    const topY = p.y + p.h * 0.5;
+    const backZ = p.z - p.d * 0.5 - 1.05;
+
+    // Pair of low carved pilasters framing open terraces without blocking the upper sunset vista
+    for (const sx of [-1, 1] as const) {
+      const px = p.x + sx * Math.min(p.w * 0.42, 3.2);
+      const pilaster = new THREE.Mesh(pilasterGeo, sandstoneMat);
+      pilaster.position.set(px, topY + 2.4, backZ);
+      group.add(pilaster);
+
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.58, 1.08), trimMat);
+      trim.position.set(px, topY + 5.55, backZ);
+      group.add(trim);
+
+      const cap = new THREE.Mesh(capGeo, sandstoneMat);
+      cap.position.set(px, topY + 6.3, backZ);
+      group.add(cap);
+
+      const moss = new THREE.Mesh(mossCapGeo, mossMat);
+      moss.position.set(px, topY + 6.62, backZ);
+      group.add(moss);
+    }
+
+    // Occasional low carved Aztec wheel or moss fern beside the terrace back edge
+    if (rng() > 0.45) {
+      const wheel = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.1, 1.1, 0.28, 10),
+        mats.wheel,
+      );
+      wheel.rotation.x = Math.PI / 2;
+      wheel.position.set(p.x, topY + 2.1, backZ + 0.25);
+      group.add(wheel);
+    }
+    if (rng() > 0.35) {
+      const fern = buildLowPolyFernCluster(mats, false, rng, 0.72 + rng() * 0.25);
+      fern.position.set(p.x + (rng() - 0.5) * p.w * 0.4, topY + 0.02, p.z - p.d * 0.5 - 0.2);
+      group.add(fern);
+    }
   }
 }
 
@@ -252,9 +401,21 @@ function makeEnvMaterials(theme: StageTheme, tex: Ps1TextureSet): EnvMaterials {
     grassSkirt: skirtMat,
     fern: fernMat,
     magenta: magMat,
-    bark: createPs1Material({ map: tex.bark, color: theme === 'volcano' ? 0x3b221a : 0xd99b66, roughness: 0.92 }),
-    totem: createPs1Material({ map: tex.totem, color: theme === 'ruins' ? 0x99ab8f : 0xc7bfb0, roughness: 0.88 }),
-    wheel: createPs1Material({ map: tex.stoneWheel, color: theme === 'machinery' ? 0x9e9585 : 0xffffff, roughness: 0.84 }),
+    bark: createPs1Material({
+      map: tex.bark,
+      color: theme === 'volcano' ? 0x3b221a : theme === 'arctic' ? 0xc7e8f5 : 0xd99b66,
+      roughness: 0.92,
+    }),
+    totem: createPs1Material({
+      map: tex.totem,
+      color: theme === 'ruins' ? 0x99ab8f : theme === 'sky' ? 0xffe4b8 : 0xc7bfb0,
+      roughness: 0.88,
+    }),
+    wheel: createPs1Material({
+      map: tex.stoneWheel,
+      color: theme === 'machinery' ? 0x9e9585 : theme === 'sky' ? 0xffcf6b : 0xffffff,
+      roughness: 0.84,
+    }),
     darkVoid: new THREE.MeshBasicMaterial({ color: 0x030304 }),
     pitAccent: createPs1Material({
       color: pal.pitAccent,
@@ -472,7 +633,6 @@ function addPlatformOverhangSkirts(
     const strip = new THREE.Mesh(new THREE.PlaneGeometry(plat.w + 0.18, skirtH), mat);
     strip.position.set(0, topY - skirtH * 0.42, sz * (plat.d * 0.5 + 0.04));
     if (sz < 0) strip.rotation.y = Math.PI;
-    strip.frustumCulled = false;
     parent.add(strip);
   }
 
@@ -486,7 +646,6 @@ function addPlatformOverhangSkirts(
       const strip = new THREE.Mesh(new THREE.PlaneGeometry(plat.d + 0.18, skirtH), mat);
       strip.position.set(sx * (plat.w * 0.5 + 0.04), topY - skirtH * 0.42, 0);
       strip.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
-      strip.frustumCulled = false;
       parent.add(strip);
     }
   }
@@ -533,7 +692,6 @@ export function attachCanyonPlatformVisuals(
       const face = new THREE.Mesh(new THREE.PlaneGeometry(plat.w + inset * 2, pitWallH), zMat);
       face.position.set(0, wallMidY, sz * (plat.d * 0.5 + inset));
       if (sz < 0) face.rotation.y = Math.PI;
-      face.frustumCulled = false;
       mesh.add(face);
     }
 
@@ -542,7 +700,6 @@ export function attachCanyonPlatformVisuals(
       const face = new THREE.Mesh(new THREE.PlaneGeometry(plat.d + inset * 2, pitWallH), xMat);
       face.position.set(sx * (plat.w * 0.5 + inset), wallMidY, 0);
       face.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
-      face.frustumCulled = false;
       mesh.add(face);
     }
 
@@ -578,7 +735,6 @@ export function attachCanyonPlatformVisuals(
     upperMat,
   );
   upperBlock.position.set(0, -plat.h * 0.5 - upperH * 0.5 + 0.04, 0);
-  upperBlock.frustumCulled = false;
   mesh.add(upperBlock);
 
   const lowerFade = new THREE.Mesh(
@@ -586,7 +742,6 @@ export function attachCanyonPlatformVisuals(
     mats.pitFade,
   );
   lowerFade.position.set(0, -plat.h * 0.5 - upperH - (skirtH - upperH) * 0.5 + 0.04, 0);
-  lowerFade.frustumCulled = false;
   mesh.add(lowerFade);
 
   // Flush beveled pit rim curbing
@@ -605,7 +760,6 @@ export function attachCanyonPlatformVisuals(
       plat.h * 0.5 - 0.09,
       edgeAxisZ ? s * (plat.d * 0.5 - 0.08) : 0,
     );
-    curb.frustumCulled = false;
     mesh.add(curb);
   }
 }
@@ -706,7 +860,6 @@ function buildPitRavineFormations(
           pal.useFoliage ? mats.pitStoneWall : mats.cliff,
         );
         cheek.position.set(cx, baseTopY + 1.6 - wallH * 0.5, midZ);
-        cheek.frustumCulled = false;
         group.add(cheek);
 
         if (pal.useFoliage) {
@@ -751,6 +904,11 @@ export function decorateStageWorld(
     worldGroup.add(decoGroup);
     return;
   }
+  if (def.id === 'ch3-level') {
+    decorateSunsetVistaEdges(def, textures, mats, decoGroup, rng);
+    worldGroup.add(decoGroup);
+    return;
+  }
   if (def.id === 'stormy-ascent') {
     decorateStormyAscentWall(def, mats, decoGroup, rng);
     worldGroup.add(decoGroup);
@@ -762,20 +920,120 @@ export function decorateStageWorld(
     return;
   }
 
-  // Boss arenas & 2D Bonus rooms already have bespoke hand-crafted architecture — skip corridor decoration to prevent clipping!
-  if (def.kind === 'boss' || def.bonus) {
+  // Boss arenas, 2D Bonus rooms & bespoke Crystal Cavern already have hand-crafted architecture
+  if (def.kind === 'boss' || def.bonus || def.id === 'side-shadow-keep') {
+    return;
+  }
+
+  // Bespoke clean open vistas for Frostbite Ridge (arctic) & Skyway Citadel (sky) — no mossy stone trench!
+  if (def.theme === 'arctic' || def.theme === 'sky') {
+    const side2dZones = (def.cameraZones ?? [])
+      .filter((z) => z.mode === 'side2d')
+      .sort((a, b) => (b.corridorZ ?? -86) - (a.corridorZ ?? -86));
+    const segInfo: Array<{ zStart: number; zEnd: number; centerX: number }> = [];
+    for (let si = 0; si <= side2dZones.length; si++) {
+      const prevZ = si > 0 ? (side2dZones[si - 1].corridorZ ?? -86) - 5.0 : 6;
+      const nextZ = si < side2dZones.length ? (side2dZones[si].corridorZ ?? -86) + 4.6 : Math.min(def.goalZ - 24, -120);
+      const segPlats = def.platforms.filter((p) => p.z <= prevZ + 1.5 && p.z >= nextZ - 1.5);
+      const minX = segPlats.reduce((m, p) => Math.min(m, p.x - p.w * 0.5), si === 0 ? -4.5 : (def.goalX ?? 0) - 4.5);
+      const maxX = segPlats.reduce((m, p) => Math.max(m, p.x + p.w * 0.5), si === 0 ? 4.5 : (def.goalX ?? 0) + 4.5);
+      const centerX = segPlats.length > 0 ? (minX + maxX) * 0.5 : (si === 0 ? 0 : (def.goalX ?? 0));
+      segInfo.push({ zStart: prevZ, zEnd: nextZ, centerX });
+    }
+    const isNearSide2dCamera = (px: number, pz: number) => {
+      for (const zone of side2dZones) {
+        const cz = zone.corridorZ ?? -86;
+        const x0 = Math.min(zone.xMin, zone.xMax) - 4.5;
+        const x1 = Math.max(zone.xMin, zone.xMax) + 4.5;
+        if (px >= x0 && px <= x1 && pz > cz - 2.0 && pz < cz + 16.5) return true;
+      }
+      return false;
+    };
+
+    if (def.theme === 'arctic') {
+      const iceMat = createPs1Material({ map: textures.glacierWall, color: 0xccf4ff, emissive: 0x14658c, emissiveIntensity: 0.24, roughness: 0.28 });
+      const snowMat = createPs1Material({ map: textures.snow, color: 0xf5fcff, emissive: 0x2c7094, emissiveIntensity: 0.14, roughness: 0.62 });
+      const spireGeo = new THREE.ConeGeometry(2.6, 9.6, 6);
+      const capGeo = new THREE.BoxGeometry(3.6, 0.9, 3.6);
+      for (const seg of segInfo) {
+        for (let z = seg.zStart; z >= seg.zEnd; z -= 20) {
+          for (const side of [-1, 1] as const) {
+            const bx = seg.centerX + side * (11.5 + rng() * 4.5);
+            if (isNearSide2dCamera(bx, z)) continue;
+            const sy = 0.65 + rng() * 0.72;
+            const spire = new THREE.Mesh(spireGeo, iceMat);
+            spire.scale.set(0.85 + rng() * 0.35, sy, 0.85 + rng() * 0.35);
+            spire.position.set(bx, 9.6 * sy * 0.35 - 2.2, z);
+            decoGroup.add(spire);
+            const cap = new THREE.Mesh(capGeo, snowMat);
+            cap.position.set(bx, -1.9, z);
+            decoGroup.add(cap);
+          }
+        }
+      }
+    } else {
+      const marbleMat = createPs1Material({ map: textures.marble, color: 0xfff7e8, emissive: 0x4f2c12, emissiveIntensity: 0.14, roughness: 0.48 });
+      const goldMat = createPs1Material({ map: textures.gold, color: 0xffd15c, emissive: 0x704406, emissiveIntensity: 0.22, roughness: 0.36 });
+      const colGeo = new THREE.CylinderGeometry(0.7, 0.88, 9.2, 8);
+      const capGeo = new THREE.BoxGeometry(1.9, 0.46, 1.9);
+      for (const seg of segInfo) {
+        for (let z = seg.zStart; z >= seg.zEnd; z -= 22) {
+          for (const side of [-1, 1] as const) {
+            const bx = seg.centerX + side * (11.0 + rng() * 3.5);
+            if (isNearSide2dCamera(bx, z)) continue;
+            const sy = 0.75 + rng() * 0.52;
+            const col = new THREE.Mesh(colGeo, marbleMat);
+            col.scale.set(1, sy, 1);
+            col.position.set(bx, 9.2 * sy * 0.35 - 2.0, z);
+            const capital = new THREE.Mesh(capGeo, goldMat);
+            capital.position.set(bx, 9.2 * sy * 0.7 - 1.9, z);
+            decoGroup.add(col, capital);
+          }
+        }
+      }
+    }
+    worldGroup.add(decoGroup);
     return;
   }
 
   // Standard 3-section platformer levels (Sunset Cove, Temple, Volcano, Machinery, Toxic, Castle)
   buildPitRavineFormations(def, mats, pal, decoGroup, rng);
 
-  const camZone = def.cameraZones?.find((z) => z.mode === 'side2d');
-  const turnZ = camZone?.corridorZ ?? -86;
-  const dir2d = camZone?.dir2d ?? 1;
+  const side2dZones = (def.cameraZones ?? [])
+    .filter((z) => z.mode === 'side2d')
+    .sort((a, b) => (b.corridorZ ?? -86) - (a.corridorZ ?? -86));
   const goalX = def.goalX ?? 0;
 
+  const isInSide2dCameraLane = (px: number, pz: number): boolean => {
+    for (const czZone of side2dZones) {
+      const cz = czZone.corridorZ ?? -86;
+      const x0 = Math.min(czZone.xMin, czZone.xMax) - 4.5;
+      const x1 = Math.max(czZone.xMin, czZone.xMax) + 4.5;
+      if (px >= x0 && px <= x1 && pz > cz + 1.2 && pz < cz + 16.0) {
+        return true;
+      }
+    }
+    return false;
+  };
+
   // Dense banked corridor clutter helper along -Z paths (Section 1 & Section 3)
+  const boxGeoCache = new Map<string, THREE.BoxGeometry>();
+  const getBoxGeo = (w: number, h: number, d: number): THREE.BoxGeometry => {
+    const rw = Math.max(0.5, Math.round(w * 2) * 0.5);
+    const rh = Math.max(0.5, Math.round(h * 2) * 0.5);
+    const rd = Math.max(0.5, Math.round(d * 2) * 0.5);
+    const key = `${rw}x${rh}x${rd}`;
+    let geo = boxGeoCache.get(key);
+    if (!geo) {
+      geo = new THREE.BoxGeometry(rw, rh, rd);
+      geo.computeBoundingSphere();
+      if (geo.boundingSphere) geo.boundingSphere.radius += 1.5;
+      boxGeoCache.set(key, geo);
+    }
+    return geo;
+  };
+  const sharedSkirtGeo = new THREE.PlaneGeometry(8.0, 1.25);
+
   const populateZCorridor = (
     centerX: number,
     zStart: number,
@@ -784,24 +1042,31 @@ export function decorateStageWorld(
     excludeLeftSideNearZ?: number,
     excludeRightSideNearZ?: number,
   ) => {
-    const step = 4.6;
+    const step = 6.8;
     for (let z = zStart; z >= zEnd; z -= step) {
-      // Compute INDEPENDENT left & right outermost extents including off-axis secret platforms & switch bridges!
+      // Compute local slice center and independent left & right spans based on platforms near this Z slice
+      const nearPlats = def.platforms.filter(
+        (p) => z <= p.z + p.d * 0.5 + 3.2 && z >= p.z - p.d * 0.5 - 3.2,
+      );
+      let sliceCenterX = centerX;
       let trackY = baseY;
       let leftHalfSpan = 3.8;
       let rightHalfSpan = 3.8;
       let foundPlat = false;
-      for (const p of def.platforms) {
-        if (Math.abs(p.x - centerX) > 16) continue;
-        if (z <= p.z + p.d * 0.5 + 2.6 && z >= p.z - p.d * 0.5 - 2.6) {
+
+      if (nearPlats.length > 0) {
+        let minX = Infinity;
+        let maxX = -Infinity;
+        for (const p of nearPlats) {
           const ampX = p.kind === 'moving' && p.moveAxis === 'x' ? Math.abs(p.moveAmp ?? 0) : 0;
-          const pLeftEdge = centerX - (p.x - p.w * 0.5 - ampX);
-          const pRightEdge = p.x + p.w * 0.5 + ampX - centerX;
-          leftHalfSpan = Math.max(leftHalfSpan, pLeftEdge);
-          rightHalfSpan = Math.max(rightHalfSpan, pRightEdge);
-          trackY = p.y + p.h * 0.5;
-          foundPlat = true;
+          minX = Math.min(minX, p.x - p.w * 0.5 - ampX);
+          maxX = Math.max(maxX, p.x + p.w * 0.5 + ampX);
+          trackY = Math.max(trackY, p.y + p.h * 0.5);
         }
+        sliceCenterX = (minX + maxX) * 0.5;
+        leftHalfSpan = Math.max(3.8, sliceCenterX - minX);
+        rightHalfSpan = Math.max(3.8, maxX - sliceCenterX);
+        foundPlat = true;
       }
 
       for (const side of [-1, 1] as const) {
@@ -814,12 +1079,15 @@ export function decorateStageWorld(
         }
 
         const span = side < 0 ? leftHalfSpan : rightHalfSpan;
-        const edgeX = centerX + side * (span + (foundPlat ? 1.55 : 2.35));
+        const edgeX = sliceCenterX + side * (span + (foundPlat ? 1.55 : 2.35));
         const bankBlockW = 3.8 + rng() * 1.4;
         const bankCenterX = edgeX + side * (bankBlockW * 0.5 + 0.15);
 
-        // Final hard AABB guard: never clip ANY platform, secret ledge, or switch bridge!
-        if (overlapsAnyPlatformXZ(bankCenterX, z, bankBlockW * 0.5, (step + 0.8) * 0.5, def.platforms, 0.85)) {
+        // Final hard AABB guard: never clip ANY platform, secret ledge, switch bridge, or 2D camera foreground lane!
+        if (
+          isInSide2dCameraLane(bankCenterX, z) ||
+          overlapsAnyPlatformXZ(bankCenterX, z, bankBlockW * 0.5, (step + 1.2) * 0.5, def.platforms, 0.45)
+        ) {
           continue;
         }
 
@@ -829,26 +1097,22 @@ export function decorateStageWorld(
 
         // 1. Stepped grassy/stone earthen canyon shelf hugging the corridor wall
         const bankBlock = new THREE.Mesh(
-          new THREE.BoxGeometry(bankBlockW, bankBlockH, step + 0.8),
+          getBoxGeo(bankBlockW, bankBlockH, step + 1.2),
           pal.useFoliage && Math.floor(Math.abs(z)) % 2 === 0 ? mats.cliff : mats.stone,
         );
         bankBlock.position.set(bankCenterX, bankBlockY, z);
-        bankBlock.frustumCulled = false;
         decoGroup.add(bankBlock);
 
         if (pal.useFoliage) {
           const turf = new THREE.Mesh(
-            new THREE.BoxGeometry(bankBlockW + 0.25, 0.56, step + 0.9),
+            getBoxGeo(bankBlockW + 0.25, 0.56, step + 1.3),
             mats.grassTop,
           );
           turf.position.set(bankCenterX, bankTopY + 0.06, z);
           decoGroup.add(turf);
 
           // Overhanging jagged grass skirt facing straight onto the path!
-          const skirt = new THREE.Mesh(
-            new THREE.PlaneGeometry(step + 0.9, 1.25),
-            mats.grassSkirt,
-          );
+          const skirt = new THREE.Mesh(sharedSkirtGeo, mats.grassSkirt);
           skirt.position.set(bankCenterX - side * (bankBlockW * 0.5 + 0.14), turf.position.y - 0.56, z);
           skirt.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
           decoGroup.add(skirt);
@@ -890,7 +1154,7 @@ export function decorateStageWorld(
           if (rng() > 0.3) {
             const backH = 6.2 + rng() * 5.0;
             const backCliff = new THREE.Mesh(
-              new THREE.BoxGeometry(5.2, backH, step + 1.4),
+              getBoxGeo(5.2, backH, step + 1.6),
               rng() > 0.45 ? mats.stone : mats.canopy,
             );
             backCliff.position.set(edgeX + side * 6.2, trackY + backH * 0.42, z);
@@ -904,39 +1168,85 @@ export function decorateStageWorld(
             b.position.set(edgeX + side * 1.85, bankTopY - 0.55, z);
             decoGroup.add(b);
           }
-          if (def.theme === 'toxic' && rng() > 0.45) {
-            const pipe = new THREE.Mesh(
-              new THREE.CylinderGeometry(0.45, 0.45, 5.2, 6),
-              mats.iron,
-            );
-            pipe.position.set(edgeX + side * 1.5, bankTopY + 1.8, z);
-            decoGroup.add(pipe);
-            const drip = new THREE.Mesh(
-              new THREE.BoxGeometry(0.42, 4.2, 0.42),
-              mats.slime,
-            );
-            drip.position.set(edgeX + side * 0.95, bankTopY - 0.2, z);
-            decoGroup.add(drip);
-          } else if (def.theme === 'machinery' && rng() > 0.35) {
+          if (def.theme === 'toxic') {
+            if (rng() > 0.35) {
+              const pipe = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.45, 0.45, 5.6, 6),
+                mats.iron,
+              );
+              pipe.position.set(edgeX + side * 1.45, bankTopY + 2.0, z);
+              decoGroup.add(pipe);
+
+              const flange = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.68, 0.68, 0.34, 6),
+                mats.pitAccent,
+              );
+              flange.position.set(edgeX + side * 1.45, bankTopY + 3.2, z);
+              decoGroup.add(flange);
+
+              const drip = new THREE.Mesh(
+                new THREE.BoxGeometry(0.44, 4.4, 0.44),
+                mats.slime,
+              );
+              drip.position.set(edgeX + side * 0.92, bankTopY - 0.15, z);
+              decoGroup.add(drip);
+            }
+            if (rng() > 0.48) {
+              const slimePool = new THREE.Mesh(
+                new THREE.BoxGeometry(2.4, 0.24, 3.6),
+                mats.slime,
+              );
+              slimePool.position.set(edgeX + side * 1.5, bankTopY + 0.18, z + 1.8);
+              decoGroup.add(slimePool);
+            }
+          } else if (def.theme === 'machinery') {
             const strut = new THREE.Mesh(
-              new THREE.BoxGeometry(0.85, 8.8, 0.85),
+              new THREE.BoxGeometry(0.85, 9.2, 0.85),
               mats.iron,
             );
-            strut.position.set(edgeX + side * 1.4, bankTopY + 3.1, z);
+            strut.position.set(edgeX + side * 1.38, bankTopY + 3.3, z);
             decoGroup.add(strut);
-            if (rng() > 0.55) {
-              const gear = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.35, 8), mats.wheel);
+
+            const copperPipe = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.32, 0.32, step + 1.2, 6),
+              mats.woodPost,
+            );
+            copperPipe.rotation.x = Math.PI / 2;
+            copperPipe.position.set(edgeX + side * 0.95, bankTopY + 1.85, z);
+            decoGroup.add(copperPipe);
+
+            if (rng() > 0.45) {
+              const gear = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.35, 8), mats.wheel);
               gear.rotation.z = Math.PI / 2;
-              gear.position.set(edgeX + side * 1.85, bankTopY + 2.4, z);
+              gear.position.set(edgeX + side * 1.78, bankTopY + 2.6, z);
               decoGroup.add(gear);
             }
-          } else if (def.theme === 'castle' && rng() > 0.35) {
-            const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 7.6, 1.3), mats.stone);
-            pillar.position.set(edgeX + side * 1.55, bankTopY + 2.4, z);
+            if (rng() > 0.52) {
+              const furnaceGlow = new THREE.Mesh(
+                new THREE.BoxGeometry(0.36, 1.4, 1.9),
+                mats.pitAccent,
+              );
+              furnaceGlow.position.set(edgeX + side * 0.86, bankTopY + 0.75, z);
+              decoGroup.add(furnaceGlow);
+            }
+          } else if (def.theme === 'castle') {
+            const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.35, 8.2, 1.35), mats.stone);
+            pillar.position.set(edgeX + side * 1.5, bankTopY + 2.7, z);
             decoGroup.add(pillar);
-            const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), mats.pitAccent);
-            crystal.position.set(edgeX + side * 0.92, bankTopY + 1.4, z);
+
+            const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.55, 1.75), mats.iron);
+            plinth.position.set(edgeX + side * 1.5, bankTopY + 6.7, z);
+            decoGroup.add(plinth);
+
+            const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), mats.pitAccent);
+            crystal.position.set(edgeX + side * 0.88, bankTopY + 1.65, z);
             decoGroup.add(crystal);
+
+            if (rng() > 0.48) {
+              const banner = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.8, 1.1), mats.pitAccent);
+              banner.position.set(edgeX + side * 0.78, bankTopY + 3.8, z);
+              decoGroup.add(banner);
+            }
           } else if (def.theme === 'volcano' && rng() > 0.35) {
             const spireH = 4.6 + rng() * 2.8;
             const spire = new THREE.Mesh(new THREE.ConeGeometry(1.25, spireH, 5), mats.cliff);
@@ -945,58 +1255,147 @@ export function decorateStageWorld(
             const ember = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), mats.pitAccent);
             ember.position.set(edgeX + side * 1.05, bankTopY + 0.12, z);
             decoGroup.add(ember);
+          } else if (def.theme === 'arctic' && rng() > 0.32) {
+            const spireH = 4.2 + rng() * 3.4;
+            const iceSpire = new THREE.Mesh(new THREE.ConeGeometry(1.15, spireH, 6), mats.pitAccent);
+            iceSpire.position.set(edgeX + side * 1.75, bankTopY + spireH * 0.38 - 0.45, z);
+            decoGroup.add(iceSpire);
+            const snowCap = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.42, 2.2), mats.grassTop);
+            snowCap.position.set(edgeX + side * 1.4, bankTopY + 0.1, z);
+            decoGroup.add(snowCap);
+          } else if (def.theme === 'sky' && rng() > 0.32) {
+            const colH = 5.4 + rng() * 2.8;
+            const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.68, colH, 8), mats.stone);
+            col.position.set(edgeX + side * 1.6, bankTopY + colH * 0.42 - 0.25, z);
+            decoGroup.add(col);
+            const cap = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.34, 1.45), mats.pitAccent);
+            cap.position.set(edgeX + side * 1.6, bankTopY + colH * 0.84 - 0.15, z);
+            decoGroup.add(cap);
+          } else if (def.theme === 'crystal' && rng() > 0.3) {
+            const cryH = 4.0 + rng() * 3.0;
+            const shard = new THREE.Mesh(new THREE.ConeGeometry(0.95, cryH, 5), mats.pitAccent);
+            shard.position.set(edgeX + side * 1.7, bankTopY + cryH * 0.36, z);
+            shard.rotation.z = -side * 0.24;
+            decoGroup.add(shard);
           }
         }
       }
     }
   };
 
-  // Section 1: keep left/right opening near 2D turnZ clear
-  populateZCorridor(
-    0,
-    4,
-    turnZ + 6,
-    0,
-    dir2d < 0 ? turnZ : undefined,
-    dir2d > 0 ? turnZ : undefined,
-  );
+  // Populate EVERY Z-corridor segment between ALL side2d turns so late levels stay richly detailed start-to-finish!
+  for (let si = 0; si <= side2dZones.length; si++) {
+    const prevZone = si > 0 ? side2dZones[si - 1] : null;
+    const nextZone = si < side2dZones.length ? side2dZones[si] : null;
+    const zStart = prevZone ? (prevZone.corridorZ ?? -86) - 6 : 4;
+    const zEnd = nextZone ? (nextZone.corridorZ ?? -86) + 6 : def.goalZ - 8;
+    const segPlats = def.platforms.filter((p) => p.z <= zStart + 1.5 && p.z >= zEnd - 1.5);
+    const minX = segPlats.reduce((m, p) => Math.min(m, p.x - p.w * 0.5), si === 0 ? -4.5 : goalX - 4.5);
+    const maxX = segPlats.reduce((m, p) => Math.max(m, p.x + p.w * 0.5), si === 0 ? 4.5 : goalX + 4.5);
+    const centerX = segPlats.length > 0 ? (minX + maxX) * 0.5 : (si === 0 ? 0 : goalX);
+    const baseY = segPlats.length > 0 ? segPlats[0].y + segPlats[0].h * 0.5 : (def.goalY ?? 2.2);
 
-  // Section 3: from after 2D turnZ down past goal
-  populateZCorridor(
-    goalX,
-    turnZ - 6,
-    def.goalZ - 8,
-    def.goalY ?? 2.2,
-    dir2d > 0 ? turnZ : undefined,
-    dir2d < 0 ? turnZ : undefined,
-  );
+    const prevTurnZ = prevZone?.corridorZ;
+    const nextTurnZ = nextZone?.corridorZ;
+    const enterDir = prevZone?.dir2d ?? 0;
+    const exitDir = nextZone?.dir2d ?? 0;
+    const exclLeft =
+      nextTurnZ !== undefined && exitDir < 0
+        ? nextTurnZ
+        : prevTurnZ !== undefined && enterDir > 0
+          ? prevTurnZ
+          : undefined;
+    const exclRight =
+      nextTurnZ !== undefined && exitDir > 0
+        ? nextTurnZ
+        : prevTurnZ !== undefined && enterDir < 0
+          ? prevTurnZ
+          : undefined;
 
-  // Section 2 (2D side-view trench backdrop): lush temple walls, giant ferns, magenta flowers, carved Mayan stone wheels!
-  if (camZone) {
-    const xStart = Math.min(camZone.xMin, camZone.xMax) - 2;
-    const xEnd = Math.max(camZone.xMin, camZone.xMax) + 2;
-    const backZ = turnZ - 3.6;
-    for (let x = xStart; x <= xEnd; x += 4.5) {
-      let localY = 1.2;
+    populateZCorridor(centerX, zStart, zEnd, baseY, exclLeft, exclRight);
+  }
+
+  // Decorate EVERY 2D side-view trench backdrop along its -Z wall (keeping +Z camera foreground clear!)
+  for (const camZone of side2dZones) {
+    const tz = camZone.corridorZ ?? -86;
+    const isC1First2d = def.id === 'ch1-level' && camZone.id === 'c1-2d-cliff';
+    const xStart = Math.min(camZone.xMin, camZone.xMax) - (isC1First2d ? 16 : 2);
+    const xEnd = Math.max(camZone.xMin, camZone.xMax) + (isC1First2d ? 4 : 2);
+    const backZ = tz - 4.4;
+    const stepX = 4.8;
+    for (let x = xStart; x <= xEnd; x += stepX) {
+      let localY = isC1First2d && x < 2 ? 0.9 : 1.2;
+      let bestDist = Infinity;
       for (const p of def.platforms) {
-        if (Math.abs(p.z - turnZ) < 3.5 && x >= p.x - p.w * 0.5 - 2 && x <= p.x + p.w * 0.5 + 2) {
-          localY = p.y + p.h * 0.5;
+        if (Math.abs(p.z - tz) < 4.5) {
+          const d = x < p.x - p.w * 0.5 ? p.x - p.w * 0.5 - x : x > p.x + p.w * 0.5 ? x - (p.x + p.w * 0.5) : 0;
+          if (d < bestDist) {
+            bestDist = d;
+            localY = p.y + p.h * 0.5;
+          }
         }
       }
+
+      // Ground Sunset Cove's 2D trenches with continuous cliff walls & mossy turf shelves
+      if (def.id === 'ch1-level') {
+        const wallH = 12.6 + (rng() * 1.8);
+        const wallD = 3.2;
+        const wallTopY = localY + (isC1First2d && x < 6 ? 2.6 + rng() * 1.8 : 0.35);
+        const backWall = new THREE.Mesh(
+          getBoxGeo(stepX + 0.6, wallH, wallD),
+          Math.floor(Math.abs(x)) % 2 === 0 ? mats.cliff : mats.stone,
+        );
+        backWall.position.set(x, wallTopY - wallH * 0.5, backZ - wallD * 0.35);
+        decoGroup.add(backWall);
+
+        if (pal.useFoliage) {
+          const capTurf = new THREE.Mesh(getBoxGeo(stepX + 0.8, 0.58, wallD + 0.35), mats.grassTop);
+          capTurf.position.set(x, wallTopY + 0.08, backZ - wallD * 0.35);
+          decoGroup.add(capTurf);
+
+          const skirt = new THREE.Mesh(sharedSkirtGeo, mats.grassSkirt);
+          skirt.scale.x = (stepX + 0.9) / 8.0;
+          skirt.position.set(x, wallTopY - 0.52, backZ + wallD * 0.18 + 0.04);
+          decoGroup.add(skirt);
+        }
+
+        // Upper terraced temple wall behind the first 2D entrance & left cliff wall
+        if (isC1First2d && x <= 14) {
+          const upperH = 8.4 + rng() * 2.8;
+          const upperWall = new THREE.Mesh(
+            getBoxGeo(stepX + 0.9, upperH, 3.6),
+            rng() > 0.45 ? mats.stone : mats.cliff,
+          );
+          upperWall.position.set(x, wallTopY + upperH * 0.42, backZ - 2.9);
+          decoGroup.add(upperWall);
+          if (pal.useFoliage) {
+            const upperTurf = new THREE.Mesh(getBoxGeo(stepX + 1.0, 0.62, 3.85), mats.grassTop);
+            upperTurf.position.set(x, wallTopY + upperH * 0.92, backZ - 2.9);
+            decoGroup.add(upperTurf);
+          }
+        }
+      }
+
+      const propBaseY = def.id === 'ch1-level'
+        ? localY + (isC1First2d && x < 6 ? 2.8 : 0.45)
+        : localY + 0.6;
       if (pal.useFoliage) {
-        const fern = buildLowPolyFernCluster(mats, pal.useMagenta && rng() > 0.65, rng, 1.15 + rng() * 0.45);
-        fern.position.set(x, localY + 0.6, backZ + 0.4);
+        const fern = buildLowPolyFernCluster(mats, pal.useMagenta && rng() > 0.62, rng, 1.15 + rng() * 0.45);
+        fern.position.set(x, propBaseY, backZ + 0.35);
         decoGroup.add(fern);
 
-        if (rng() > 0.45) {
-          const wheel = new THREE.Mesh(new THREE.CylinderGeometry(1.45 + rng() * 0.4, 1.45 + rng() * 0.4, 0.38, 10), mats.wheel);
+        if (rng() > 0.42 || (isC1First2d && x <= 8)) {
+          const wheel = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.45 + rng() * 0.4, 1.45 + rng() * 0.4, 0.38, 10),
+            mats.wheel,
+          );
           wheel.rotation.x = Math.PI / 2;
-          wheel.position.set(x + (rng() - 0.5) * 1.6, localY + 3.1 + rng() * 1.3, backZ - 0.15);
+          wheel.position.set(x + (rng() - 0.5) * 1.4, propBaseY + 2.4 + rng() * 1.1, backZ - 0.15);
           decoGroup.add(wheel);
         }
-        if (rng() > 0.5) {
-          const palm = buildLowPolyPalm(mats, rng, rng() > 0.5 ? 1 : -1, 1.05 + rng() * 0.3);
-          palm.position.set(x + (rng() - 0.5) * 2.0, localY - 0.3, backZ + 0.1);
+        if (rng() > 0.48 || (isC1First2d && x <= 4)) {
+          const palm = buildLowPolyPalm(mats, rng, rng() > 0.5 ? 1 : -1, 1.05 + rng() * 0.32);
+          palm.position.set(x + (rng() - 0.5) * 1.6, propBaseY - 0.25, backZ - 0.1);
           decoGroup.add(palm);
         }
       } else {
@@ -1008,6 +1407,59 @@ export function decorateStageWorld(
           disc.rotation.x = Math.PI / 2;
           disc.position.set(x, localY + 3.4, backZ + 0.3);
           decoGroup.add(disc);
+        }
+      }
+    }
+
+    // Extra coastal cliff dressing along the exposed left (-X) side of Sunset Cove's first 2D start (c1-turn1)
+    if (isC1First2d) {
+      const turnX = -4.6;
+      const baseY = 0.9;
+      for (const zOff of [-6.0, -3.0, 0.0, 3.2] as const) {
+        const wz = tz + zOff;
+        const ledgeW = 5.4;
+        const ledgeH = 9.2 + rng() * 2.2;
+        const ledgeD = 3.8;
+        const cx = turnX - ledgeW * 0.5 - 0.4;
+        if (overlapsAnyPlatformXZ(cx, wz, ledgeW * 0.5, ledgeD * 0.5, def.platforms, 0.35)) continue;
+
+        const ledge = new THREE.Mesh(
+          getBoxGeo(ledgeW, ledgeH, ledgeD),
+          zOff < 0 ? mats.stone : mats.cliff,
+        );
+        const topY = baseY + (zOff < 0 ? 1.8 : 0.7);
+        ledge.position.set(cx, topY - ledgeH * 0.5, wz);
+        decoGroup.add(ledge);
+
+        const turf = new THREE.Mesh(getBoxGeo(ledgeW + 0.3, 0.6, ledgeD + 0.3), mats.grassTop);
+        turf.position.set(cx, topY + 0.08, wz);
+        decoGroup.add(turf);
+
+        // Facing +X right toward the player entering the 2D turn!
+        const faceSkirt = new THREE.Mesh(sharedSkirtGeo, mats.grassSkirt);
+        faceSkirt.scale.x = (ledgeD + 0.4) / 8.0;
+        faceSkirt.position.set(turnX - 0.25, topY - 0.5, wz);
+        faceSkirt.rotation.y = Math.PI / 2;
+        decoGroup.add(faceSkirt);
+
+        // Carved Mayan totem / mossy boulder + leaning fern & palm decorating the exposed corner wall
+        const totem = buildCarvedTotem(mats, rng, zOff <= 0, 0.92 + rng() * 0.22);
+        totem.position.set(turnX - 1.2, topY + 0.1, wz + 0.2);
+        totem.rotation.y = Math.PI * 0.46;
+        decoGroup.add(totem);
+
+        const cornerFern = buildLowPolyFernCluster(mats, zOff >= 0, rng, 1.22, 1);
+        cornerFern.position.set(turnX - 0.9, topY + 0.18, wz - 0.55);
+        decoGroup.add(cornerFern);
+
+        if (zOff === -3.0 || zOff === 3.2) {
+          const cornerPalm = buildLowPolyPalm(mats, rng, 1, 1.08 + rng() * 0.22);
+          cornerPalm.position.set(turnX - 2.6, topY - 0.1, wz);
+          decoGroup.add(cornerPalm);
+        } else {
+          const rock = buildChunkyBoulder(mats, def.theme, rng, 1.15, true);
+          rock.position.set(turnX - 2.4, topY + 0.05, wz);
+          decoGroup.add(rock);
         }
       }
     }
@@ -1039,7 +1491,7 @@ export function decorateStageWorld(
 }
 
 /**
- * Adds dense serrated grass skirts, leaning palms, boulders & magenta tropical blooms along Up The Creek banks.
+ * Adds dense serrated grass skirts, canyon cliff walls, right-bank temple ruins, leaning palms & tropical blooms along Up The Creek.
  */
 function decorateUpTheCreekEdges(
   def: StageDef,
@@ -1047,30 +1499,75 @@ function decorateUpTheCreekEdges(
   group: THREE.Group,
   rng: () => number,
 ): void {
-  for (let z = 8; z >= def.goalZ - 10; z -= 5.2) {
-    const waterY = z > -58.5 ? 1.05 : z > -152.0 ? -0.92 : -2.42;
+  const sharedSkirtGeo = new THREE.PlaneGeometry(7.8, 1.15);
+  const cliffBlockGeo = new THREE.BoxGeometry(8.0, 10.5, 9.5);
+  const ruinBlockGeo = new THREE.BoxGeometry(4.4, 5.2, 4.8);
+  const ruinCapGeo = new THREE.BoxGeometry(4.9, 0.72, 5.2);
+  let ruinStep = 0;
+
+  for (let z = 8; z >= def.goalZ - 16; z -= 7.2) {
+    const waterY = getCreekRiverSurfaceY(z);
+    ruinStep++;
     for (const side of [-1, 1] as const) {
-      const wave = Math.sin(z * 0.055 + side * 0.7) * 0.9;
+      const wave = Math.sin(z * 0.065 + side * 0.7) * 1.05;
       const bx = side * 12.2 + wave;
       const by = waterY + 2.15;
 
-      const skirt = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.1), mats.grassSkirt);
+      const skirt = new THREE.Mesh(sharedSkirtGeo, mats.grassSkirt);
       skirt.position.set(side * 10.6 + wave, waterY + 1.85, z);
       skirt.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
       group.add(skirt);
 
-      const fern = buildLowPolyFernCluster(mats, side < 0 && rng() > 0.52, rng, 1.15 + rng() * 0.4, -side);
-      fern.position.set(bx, by + 0.1, z);
+      // Steep enclosed canyon cliff wall behind the grassy riverbank edge + upper terraced ridge
+      const cliff = new THREE.Mesh(cliffBlockGeo, mats.cliff);
+      cliff.position.set(side * 18.8 + wave * 0.4, waterY + 5.6, z);
+      group.add(cliff);
+
+      if (ruinStep % 2 === 0) {
+        const terrace = new THREE.Mesh(ruinBlockGeo, mats.cliff);
+        terrace.scale.set(1.4, 0.9, 1.5);
+        terrace.position.set(side * 15.2 + wave * 0.45, waterY + 7.2, z);
+        const terraceGrass = new THREE.Mesh(ruinCapGeo, mats.grassTop);
+        terraceGrass.scale.set(1.3, 0.8, 1.4);
+        terraceGrass.position.set(side * 15.2 + wave * 0.45, waterY + 9.4, z);
+        group.add(terrace, terraceGrass);
+      }
+
+      // Overhanging magenta / chartreuse tropical foliage on both banks
+      const isMagenta = (side < 0 && rng() > 0.36) || (side > 0 && rng() > 0.72);
+      const fern = buildLowPolyFernCluster(mats, isMagenta, rng, 1.25 + rng() * 0.45, -side);
+      fern.position.set(bx, by + 0.12, z);
       group.add(fern);
 
-      if (rng() > 0.48) {
-        const palm = buildLowPolyPalm(mats, rng, -side, 1.0 + rng() * 0.35);
+      if (rng() > 0.42) {
+        const palm = buildLowPolyPalm(mats, rng, -side, 1.05 + rng() * 0.35);
         palm.position.set(bx + side * 1.4, by, z + (rng() - 0.5) * 1.8);
         group.add(palm);
       }
-      if (rng() > 0.62) {
-        const rock = buildChunkyBoulder(mats, 'ruins', rng, 1.15 + rng() * 0.6, true);
-        rock.position.set(bx - side * 1.2, waterY + 0.25, z + 1.2);
+
+      // Weathered mossy temple ruin structures & totems peeking out of the canyon cliff walls
+      if (side > 0 && ruinStep % 3 === 1) {
+        const ruinX = side * 14.5 + wave * 0.5;
+        const ruinY = waterY + 3.85;
+        const ruin = new THREE.Mesh(ruinBlockGeo, mats.stone);
+        ruin.position.set(ruinX, ruinY, z);
+        ruin.rotation.y = (rng() - 0.5) * 0.28;
+        const rCap = new THREE.Mesh(ruinCapGeo, mats.grassTop);
+        rCap.position.set(ruinX, ruinY + 2.7, z);
+        rCap.rotation.y = ruin.rotation.y;
+        const totem = buildCarvedTotem(mats, rng, ruinStep % 2 === 1, 0.92);
+        totem.position.set(side * 12.6 + wave * 0.4, waterY + 2.15, z - 2.2);
+        totem.rotation.y = -Math.PI * 0.44;
+        group.add(ruin, rCap, totem);
+      } else if (side < 0 && ruinStep % 4 === 2) {
+        const driftedLog = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 3.8, 6), mats.bark);
+        driftedLog.rotation.x = Math.PI / 2;
+        driftedLog.rotation.z = 0.18;
+        driftedLog.position.set(side * 9.5 + wave * 0.6, waterY + 0.18, z);
+        group.add(driftedLog);
+      } else if (rng() > 0.58) {
+        const rock = buildChunkyBoulder(mats, 'ruins', rng, 1.2 + rng() * 0.6, true);
+        rock.position.set(bx - side * 1.0, waterY + 0.3, z + 1.2);
         group.add(rock);
       }
     }

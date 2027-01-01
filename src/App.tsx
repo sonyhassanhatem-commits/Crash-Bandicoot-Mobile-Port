@@ -1,37 +1,54 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GameHud } from './components/GameHud';
 import { LoadingScreen } from './components/LoadingScreen';
+import { MemoryCardModal } from './components/MemoryCardModal';
 import {
   ChapterSelectModal,
   OptionsModal,
   OutcomeModal,
   PauseModal,
 } from './components/OverlayModals';
+import { PostGameModal } from './components/PostGameModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TouchControls, type VirtualInputPayload } from './components/TouchControls';
+import { Ps1Text3d } from './components/Ps1Text3d';
 import { RetroAudioSynth } from './game/audio';
 import { BandicootEngine } from './game/engine';
 import { STAGES } from './game/levels';
 import {
+  computeSlotSummary,
+  copyMemoryCardSlot,
+  createDefaultMemoryCardState,
+  deleteMemoryCardSlot,
+  loadMemoryCardState,
+  saveMemoryCardState,
+  selectMemoryCardSlot,
+  startNewGameInSlot,
+  syncLegacyKeysForSlot,
+  updateSlotData,
+} from './game/memoryCard';
+import {
   GOD_MODE_CHEAT_CODE,
   MAIN_CAMPAIGN_STAGE_ORDER,
   OPTIONS_STORAGE_KEY,
-  PROGRESS_STORAGE_KEY,
   ROAD_TO_NOWHERE_CHEAT_CODE,
-  ROAD_TO_NOWHERE_STORAGE_KEY,
-  STORMY_ASCENT_STORAGE_KEY,
+  extractCheatDirection,
+  extractStickFlickDirection,
+  isCampaignCompleted,
   mergeStageProgress,
   parseSavedOptions,
-  parseSavedProgress,
   resolveContinueStageId,
   shouldTriggerIdleCutscene,
+  stepHoldJumpDirectionCheat,
   stepShiftCheatSequence,
+  type CheatDirection,
 } from './game/rules';
 import type {
   DeathStyle,
   GameOptions,
   HudSnapshot,
-  ProgressMap,
+  MemoryCardSlotId,
+  MemoryCardState,
   StageId,
 } from './game/types';
 
@@ -66,8 +83,23 @@ const INITIAL_HUD: HudSnapshot = {
   bonusTokens: { tawna: 0, brio: 0, cortex: 0 },
   inBonusRound: false,
   activeBonusKind: null,
+  bonusFruits: 0,
+  bonusLives: 0,
+  bonusLostActive: false,
+  bonusDropFruitSeq: 0,
+  bonusDropCrateSeq: 0,
+  bonusDropLifeSeq: 0,
   godMode: false,
   superJump: false,
+  turboMode: false,
+  screenFadeOpacity: 0,
+  timeTrialEligible: false,
+  timeTrialStatus: 'inactive',
+  timeTrialClockSeconds: 0,
+  timeTrialFreezeRemaining: 0,
+  timeTrialTargetTier: 'none',
+  timeTrialNextTargetSeconds: null,
+  timeTrialCompleted: false,
 };
 
 export default function App() {
@@ -84,6 +116,10 @@ export default function App() {
   const cheatBufferRef = useRef('');
   const roadCheatBufferRef = useRef('');
   const godCheatBufferRef = useRef('');
+  const jumpCheatHeldRef = useRef(false);
+  const kbHoldJumpProgressRef = useRef(0);
+  const touchHoldJumpProgressRef = useRef(0);
+  const prevTouchStickDirRef = useRef<CheatDirection | null>(null);
 
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [options, setOptions] = useState<GameOptions>(() => {
@@ -97,41 +133,43 @@ export default function App() {
     if (typeof window === 'undefined') return false;
     return Boolean(window.matchMedia?.('(pointer: coarse)').matches);
   });
-  const [progress, setProgress] = useState<ProgressMap>(() => {
+  const [memoryCard, setMemoryCard] = useState<MemoryCardState>(() => {
     try {
-      return parseSavedProgress(window.localStorage.getItem(PROGRESS_STORAGE_KEY));
+      return loadMemoryCardState(window.localStorage);
     } catch {
-      return {};
+      return createDefaultMemoryCardState();
     }
   });
   const [showChapters, setShowChapters] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
-  const [stormyUnlocked, setStormyUnlocked] = useState<boolean>(() => {
+  const [showPostGame, setShowPostGame] = useState(false);
+  const [showMemoryCard, setShowMemoryCard] = useState(false);
+  const [unlockOverride] = useState<{ stormy: boolean; road: boolean }>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
       const u = params.get('unlock');
-      if (u === 'stormy' || u === 'all') return true;
-      return window.localStorage.getItem(STORMY_ASCENT_STORAGE_KEY) === '1';
+      return {
+        stormy: u === 'stormy' || u === 'all',
+        road: u === 'road' || u === 'all',
+      };
     } catch {
-      return false;
+      return { stormy: false, road: false };
     }
   });
-  const [roadUnlocked, setRoadUnlocked] = useState<boolean>(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const u = params.get('unlock');
-      if (u === 'road' || u === 'all') return true;
-      return window.localStorage.getItem(ROAD_TO_NOWHERE_STORAGE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
+  const activeSlot = memoryCard.slots[memoryCard.activeSlotId];
+  const progress = activeSlot.progress;
+  const stormyUnlocked = activeSlot.stormyUnlocked || unlockOverride.stormy;
+  const roadUnlocked = activeSlot.roadUnlocked || unlockOverride.road;
+  const postGameTurbo = activeSlot.turboMode;
+  const activeSlotSummary = computeSlotSummary(activeSlot);
   const [secretToastStage, setSecretToastStage] = useState<
-    'stormy-ascent' | 'road-to-nowhere' | null
+    'stormy-ascent' | 'road-to-nowhere' | 'both' | null
   >(null);
   const [cheatPowers, setCheatPowers] = useState({ godMode: false, superJump: false });
   const [cheatToast, setCheatToast] = useState<string | null>(null);
   const [loadingStageTitle, setLoadingStageTitle] = useState<string | null>(null);
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
+  const campaignCompleted = isCampaignCompleted(progress);
   const [holdLoadingPreview] = useState<boolean>(() => {
     try {
       const p = new URLSearchParams(window.location.search);
@@ -144,19 +182,28 @@ export default function App() {
   const handleHudUpdate = useCallback((snap: HudSnapshot) => {
     setHud(snap);
     if (snap.screen === 'gameover' && snap.victory) {
-      setProgress((prev) =>
-        mergeStageProgress(prev, snap.stageId, snap.gemEarned, snap.elapsedSeconds),
-      );
+      setMemoryCard((prev) => {
+        const curSlot = prev.slots[prev.activeSlotId];
+        const nextProgress = mergeStageProgress(
+          curSlot.progress,
+          snap.stageId,
+          snap.gemEarned,
+          snap.elapsedSeconds,
+          snap.timeTrialCompleted,
+        );
+        return updateSlotData(prev, prev.activeSlotId, { progress: nextProgress });
+      });
     }
   }, []);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(progress));
+      saveMemoryCardState(window.localStorage, memoryCard);
+      syncLegacyKeysForSlot(window.localStorage, memoryCard.slots[memoryCard.activeSlotId]);
     } catch {
       // Ignore storage quota / privacy errors
     }
-  }, [progress]);
+  }, [memoryCard]);
 
   useEffect(() => {
     try {
@@ -180,20 +227,54 @@ export default function App() {
   }, []);
 
   const handleResetSave = useCallback(() => {
-    setProgress({});
-    setStormyUnlocked(false);
-    setRoadUnlocked(false);
-    try {
-      window.localStorage.removeItem(PROGRESS_STORAGE_KEY);
-      window.localStorage.removeItem(STORMY_ASCENT_STORAGE_KEY);
-      window.localStorage.removeItem(ROAD_TO_NOWHERE_STORAGE_KEY);
-    } catch {
-      // Ignore storage errors
-    }
-    setCheatToast('SAVE DATA CLEARED');
+    setMemoryCard((prev) => deleteMemoryCardSlot(prev, prev.activeSlotId));
+    setShowPostGame(false);
+    setCheatToast('ACTIVE MEMORY SLOT CLEARED');
     window.setTimeout(() => {
-      setCheatToast((cur) => (cur === 'SAVE DATA CLEARED' ? null : cur));
+      setCheatToast((cur) => (cur === 'ACTIVE MEMORY SLOT CLEARED' ? null : cur));
     }, 2600);
+  }, []);
+
+  const handleSelectMemorySlot = useCallback((slotId: MemoryCardSlotId) => {
+    audioRef.current?.unlock();
+    audioRef.current?.playMenuClick();
+    setMemoryCard((prev) => selectMemoryCardSlot(prev, slotId));
+    setShowPostGame(false);
+  }, []);
+
+  const handleNewGameMemorySlot = useCallback((slotId: MemoryCardSlotId) => {
+    audioRef.current?.unlock();
+    audioRef.current?.playMenuClick();
+    setMemoryCard((prev) => startNewGameInSlot(prev, slotId));
+    setShowPostGame(false);
+  }, []);
+
+  const handleCopyMemorySlot = useCallback(
+    (fromSlotId: MemoryCardSlotId, toSlotId: MemoryCardSlotId) => {
+      audioRef.current?.unlock();
+      audioRef.current?.playMenuClick();
+      setMemoryCard((prev) => copyMemoryCardSlot(prev, fromSlotId, toSlotId));
+    },
+    [],
+  );
+
+  const handleDeleteMemorySlot = useCallback((slotId: MemoryCardSlotId) => {
+    audioRef.current?.unlock();
+    audioRef.current?.playMenuClick();
+    setMemoryCard((prev) => deleteMemoryCardSlot(prev, slotId));
+    setShowPostGame(false);
+  }, []);
+
+  const unlockBothSecretLevels = useCallback(() => {
+    setMemoryCard((prev) =>
+      updateSlotData(prev, prev.activeSlotId, {
+        stormyUnlocked: true,
+        roadUnlocked: true,
+      }),
+    );
+    audioRef.current?.unlock();
+    audioRef.current?.playGemCollect();
+    setSecretToastStage('both');
   }, []);
 
   useEffect(() => {
@@ -241,6 +322,17 @@ export default function App() {
       if (fxBarBotRef.current) fxBarBotRef.current.style.height = barH;
     });
     engineRef.current = engine;
+    setWebglUnavailable(!engine.hasWebGL());
+    try {
+      const savedCard = loadMemoryCardState(window.localStorage);
+      const savedProgress = savedCard.slots[savedCard.activeSlotId].progress;
+      const initialCleared = (Object.entries(savedProgress) as Array<[StageId, { cleared?: boolean } | undefined]>)
+        .filter(([, p]) => Boolean(p?.cleared))
+        .map(([id]) => id);
+      engine.setClearedStages(initialCleared);
+    } catch {
+      // Ignore storage access errors
+    }
 
     const params = new URLSearchParams(window.location.search);
     if (params.get('cutscene') === '1') {
@@ -272,6 +364,9 @@ export default function App() {
       if (atParam) {
         engine.previewStageFocus(atParam);
       }
+      if (params.get('bonuslost') === '1' && STAGES[startId].bonus) {
+        engine.triggerBonusLossPreview();
+      }
       const deathParam = params.get('death') as DeathStyle | null;
       const validDeaths: DeathStyle[] = [
         'pit',
@@ -293,6 +388,8 @@ export default function App() {
         engine.previewGameOver();
       } else if (deathParam && validDeaths.includes(deathParam)) {
         engine.previewDeath(deathParam);
+      } else if (params.get('timetrial') === '1') {
+        engine.activateTimeTrial(true, true);
       }
     }
 
@@ -309,14 +406,34 @@ export default function App() {
   }, [options]);
 
   useEffect(() => {
+    engineRef.current?.setBackgroundSuspended(
+      showChapters || showOptions || showMemoryCard || showPostGame,
+    );
+  }, [showChapters, showOptions, showMemoryCard, showPostGame]);
+
+  useEffect(() => {
     engineRef.current?.setCheatPowers(cheatPowers);
   }, [cheatPowers]);
+
+  useEffect(() => {
+    const activeTurbo = campaignCompleted && postGameTurbo;
+    engineRef.current?.setPostGameTurbo(activeTurbo);
+  }, [campaignCompleted, postGameTurbo]);
+
+  useEffect(() => {
+    const clearedIds = (Object.entries(progress) as Array<[StageId, { cleared?: boolean } | undefined]>)
+      .filter(([, p]) => Boolean(p?.cleared))
+      .map(([id]) => id);
+    engineRef.current?.setClearedStages(clearedIds);
+  }, [progress]);
 
   const startStage = useCallback((id: StageId, preserveCareer = false) => {
     audioRef.current?.unlock();
     audioRef.current?.playMenuClick();
     setShowChapters(false);
     setShowOptions(false);
+    setShowPostGame(false);
+    setShowMemoryCard(false);
     setSecretToastStage(null);
     setLoadingStageTitle(STAGES[id].title);
     engineRef.current?.setLoadingHold(true);
@@ -328,9 +445,29 @@ export default function App() {
     engineRef.current?.setLoadingHold(false);
   }, []);
 
-  const handleVirtualInput = useCallback((input: VirtualInputPayload) => {
-    engineRef.current?.setVirtualInput(input);
-  }, []);
+  const handleVirtualInput = useCallback(
+    (input: VirtualInputPayload) => {
+      if (!input.jumpHeld) {
+        touchHoldJumpProgressRef.current = 0;
+        prevTouchStickDirRef.current = null;
+      } else {
+        const dir = extractStickFlickDirection(input.moveX, input.moveZ);
+        if (dir !== prevTouchStickDirRef.current) {
+          prevTouchStickDirRef.current = dir;
+          if (dir) {
+            const res = stepHoldJumpDirectionCheat(touchHoldJumpProgressRef.current, dir, true);
+            touchHoldJumpProgressRef.current = res.nextProgress;
+            if (res.unlocked) {
+              touchHoldJumpProgressRef.current = 0;
+              unlockBothSecretLevels();
+            }
+          }
+        }
+      }
+      engineRef.current?.setVirtualInput(input);
+    },
+    [unlockBothSecretLevels],
+  );
 
   const handleTogglePause = useCallback(() => {
     const engine = engineRef.current;
@@ -344,7 +481,8 @@ export default function App() {
 
   useEffect(() => {
     if (!secretToastStage) return;
-    const t = window.setTimeout(() => setSecretToastStage(null), 6500);
+    const ms = secretToastStage === 'both' ? 9000 : 6500;
+    const t = window.setTimeout(() => setSecretToastStage(null), ms);
     return () => clearTimeout(t);
   }, [secretToastStage]);
 
@@ -362,11 +500,13 @@ export default function App() {
     window.addEventListener('keydown', unlockAudio);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Escape' || e.code === 'KeyP') {
-        if (showChapters || showOptions) {
+        if (showChapters || showOptions || showPostGame || showMemoryCard) {
           e.preventDefault();
           e.stopPropagation();
           setShowChapters(false);
           setShowOptions(false);
+          setShowPostGame(false);
+          setShowMemoryCard(false);
           return;
         }
         if (hud.screen === 'playing' || hud.screen === 'paused') {
@@ -379,8 +519,30 @@ export default function App() {
         setOptions((prev) => ({ ...prev, muted: !prev.muted }));
       }
 
-      // Secret cheat detection for Stormy Ascent: works whether holding Shift + A B C D or tapping Shift then A B C D
+      if (e.code === 'Space' || e.code === 'KeyK' || e.code === 'KeyZ') {
+        jumpCheatHeldRef.current = true;
+      }
+
       if (!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        if (jumpCheatHeldRef.current) {
+          const cheatDir = extractCheatDirection(e.key, e.code);
+          if (cheatDir) {
+            const hjRes = stepHoldJumpDirectionCheat(
+              kbHoldJumpProgressRef.current,
+              cheatDir,
+              true,
+            );
+            kbHoldJumpProgressRef.current = hjRes.nextProgress;
+            if (hjRes.unlocked) {
+              kbHoldJumpProgressRef.current = 0;
+              unlockBothSecretLevels();
+            }
+          }
+        } else {
+          kbHoldJumpProgressRef.current = 0;
+        }
+
+        // Secret cheat detection for Stormy Ascent: works whether holding Shift + A B C D or tapping Shift then A B C D
         const res = stepShiftCheatSequence(
           cheatBufferRef.current,
           e.key,
@@ -389,12 +551,9 @@ export default function App() {
         );
         cheatBufferRef.current = res.nextBuffer;
         if (res.unlocked) {
-          setStormyUnlocked(true);
-          try {
-            window.localStorage.setItem(STORMY_ASCENT_STORAGE_KEY, '1');
-          } catch {
-            // Ignore storage restrictions
-          }
+          setMemoryCard((prev) =>
+            updateSlotData(prev, prev.activeSlotId, { stormyUnlocked: true }),
+          );
           audioRef.current?.unlock();
           audioRef.current?.playGemCollect();
           setSecretToastStage('stormy-ascent');
@@ -409,12 +568,9 @@ export default function App() {
         );
         roadCheatBufferRef.current = roadRes.nextBuffer;
         if (roadRes.unlocked) {
-          setRoadUnlocked(true);
-          try {
-            window.localStorage.setItem(ROAD_TO_NOWHERE_STORAGE_KEY, '1');
-          } catch {
-            // Ignore storage restrictions
-          }
+          setMemoryCard((prev) =>
+            updateSlotData(prev, prev.activeSlotId, { roadUnlocked: true }),
+          );
           audioRef.current?.unlock();
           audioRef.current?.playGemCollect();
           setSecretToastStage('road-to-nowhere');
@@ -443,17 +599,37 @@ export default function App() {
         }
       }
     };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space' || e.code === 'KeyK' || e.code === 'KeyZ') {
+        jumpCheatHeldRef.current = false;
+        kbHoldJumpProgressRef.current = 0;
+      }
+    };
+    const resetHoldJumpCheat = () => {
+      jumpCheatHeldRef.current = false;
+      kbHoldJumpProgressRef.current = 0;
+      touchHoldJumpProgressRef.current = 0;
+      prevTouchStickDirRef.current = null;
+    };
     window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp, true);
+    window.addEventListener('blur', resetHoldJumpCheat);
+    document.addEventListener('visibilitychange', resetHoldJumpCheat);
     return () => {
       window.removeEventListener('pointerdown', unlockAudio);
       window.removeEventListener('keydown', unlockAudio);
       window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp, true);
+      window.removeEventListener('blur', resetHoldJumpCheat);
+      document.removeEventListener('visibilitychange', resetHoldJumpCheat);
     };
-  }, [hud.screen, showChapters, showOptions, handleTogglePause]);
+  }, [hud.screen, showChapters, showOptions, showPostGame, showMemoryCard, handleTogglePause, unlockBothSecretLevels]);
 
   // Trigger authentic PS1 Crash Bandicoot 1 Opening Cutscene after ~2 minutes idle on menu!
   useEffect(() => {
-    if (hud.screen !== 'title' || showChapters || showOptions || loadingStageTitle) return;
+    if (hud.screen !== 'title' || showChapters || showOptions || showPostGame || showMemoryCard || loadingStageTitle) {
+      return;
+    }
 
     let idleSeconds = 0;
     const resetIdle = () => {
@@ -467,7 +643,13 @@ export default function App() {
 
     const timer = window.setInterval(() => {
       idleSeconds += 1;
-      if (shouldTriggerIdleCutscene(idleSeconds, hud.screen, showChapters || showOptions)) {
+      if (
+        shouldTriggerIdleCutscene(
+          idleSeconds,
+          hud.screen,
+          showChapters || showOptions || showPostGame || showMemoryCard,
+        )
+      ) {
         idleSeconds = 0;
         engineRef.current?.startIntroCutscene();
       }
@@ -480,7 +662,7 @@ export default function App() {
       window.removeEventListener('keydown', resetIdle);
       window.removeEventListener('touchstart', resetIdle);
     };
-  }, [hud.screen, showChapters, showOptions, loadingStageTitle]);
+  }, [hud.screen, showChapters, showOptions, showPostGame, showMemoryCard, loadingStageTitle]);
 
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-black">
@@ -495,31 +677,73 @@ export default function App() {
         />
       )}
 
+      {/* Recoverable WebGL Unavailable Banner */}
+      {webglUnavailable && (
+        <div
+          role="alert"
+          data-testid="webgl-unavailable-banner"
+          className="fixed top-3 left-1/2 -translate-x-1/2 z-[70] flex items-center gap-3 px-4 py-2.5 bg-[#291406]/95 border-2 border-[#ffe338] shadow-[4px_4px_0_#080402] max-w-[92vw]"
+        >
+          <span className="font-mono text-xs text-amber-100">
+            3D WebGL unavailable on this browser. Enable Hardware Acceleration / WebGL and reload.
+          </span>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="shrink-0 px-2.5 py-1 bg-[#2c8a31] hover:bg-[#37a83d] border-2 border-[#8df593] font-display text-xs text-white cursor-pointer"
+          >
+            RELOAD
+          </button>
+        </div>
+      )}
+
       {/* Secret Level Unlocked Toast */}
       {secretToastStage && !loadingStageTitle && (
         <div
           role="alert"
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-3 px-4 py-2.5 bg-[#121f3d]/95 border-2 border-[#72a8ff] shadow-[4px_4px_0_#050814]"
+          data-testid="secret-unlock-toast"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] flex flex-wrap items-center justify-center gap-3 px-3 py-1.5 max-w-[94vw]"
         >
-          <div className="text-left">
-            <div className="font-display text-sm text-[#ffdf1a] ps1-outline-sm">
-              {secretToastStage === 'road-to-nowhere'
-                ? 'SECRET UNLOCKED: ROAD TO NOWHERE'
-                : 'SECRET UNLOCKED: STORMY ASCENT'}
-            </div>
-            <div className="font-mono text-[11px] text-sky-200">
-              {secretToastStage === 'road-to-nowhere'
-                ? 'HIGH-ALTITUDE ROPE BRIDGE LEVEL ADDED TO CHAPTER SELECT'
-                : 'CUT 2D CASTLE LEVEL ADDED TO CHAPTER SELECT'}
-            </div>
+          <div className="text-center sm:text-left">
+            <Ps1Text3d
+              text={
+                secretToastStage === 'both'
+                  ? 'SECRET ISLANDS UNLOCKED!'
+                  : secretToastStage === 'road-to-nowhere'
+                    ? 'ROAD TO NOWHERE UNLOCKED!'
+                    : 'STORMY ASCENT UNLOCKED!'
+              }
+              color="gold"
+              size="sm"
+              arched={false}
+            />
           </div>
-          <button
-            type="button"
-            onClick={() => startStage(secretToastStage, false)}
-            className="px-3 py-1 bg-[#2c8a31] hover:bg-[#37a83d] border-2 border-[#8df593] font-display text-xs text-white cursor-pointer"
-          >
-            PLAY NOW
-          </button>
+          {secretToastStage === 'both' ? (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => startStage('stormy-ascent', false)}
+                className="ps1-btn ps1-btn-emerald px-3 py-1 rounded-md cursor-pointer flex items-center justify-center"
+              >
+                <Ps1Text3d text="STORMY" color="cream" size="xs" arched={false} />
+              </button>
+              <button
+                type="button"
+                onClick={() => startStage('road-to-nowhere', false)}
+                className="ps1-btn ps1-btn-crate px-3 py-1 rounded-md cursor-pointer flex items-center justify-center"
+              >
+                <Ps1Text3d text="ROAD" color="cream" size="xs" arched={false} />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => startStage(secretToastStage, false)}
+              className="ps1-btn ps1-btn-emerald px-3.5 py-1 rounded-md cursor-pointer flex items-center justify-center"
+            >
+              <Ps1Text3d text="PLAY" color="cream" size="xs" arched={false} />
+            </button>
+          )}
         </div>
       )}
 
@@ -528,45 +752,66 @@ export default function App() {
         <div
           role="status"
           data-testid="cheat-toast"
-          className="fixed bottom-12 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 bg-[#2b1a07]/95 border-2 border-[#ffe338] shadow-[4px_4px_0_#080402]"
+          className="fixed bottom-12 left-1/2 -translate-x-1/2 z-[60] pointer-events-none"
         >
-          <div className="font-display text-sm text-[#ffdf1a] ps1-outline-sm tracking-wide">
-            {cheatToast}
-          </div>
+          <Ps1Text3d text={cheatToast} color="gold" size="sm" arched={false} />
         </div>
       )}
 
       {/* Title Screen */}
-      {hud.screen === 'title' && !showChapters && !showOptions && !loadingStageTitle && (() => {
-        const continueId = resolveContinueStageId(progress, MAIN_CAMPAIGN_STAGE_ORDER);
-        const continueStage = continueId ? STAGES[continueId] : null;
-        return (
-          <TitleScreen
-            anyModalOpen={showChapters || showOptions}
-            continueStageTitle={
-              continueStage ? `CH ${continueStage.chapter} · ${continueStage.title}` : null
-            }
-            onContinue={continueId ? () => startStage(continueId, false) : undefined}
-            onStart={() => startStage('ch1-level', false)}
-            onOpenChapters={() => {
-              audioRef.current?.unlock();
-              audioRef.current?.playMenuClick();
-              engineRef.current?.setMusicTheme('island');
-              setShowChapters(true);
-            }}
-            onOpenOptions={() => {
-              audioRef.current?.unlock();
-              audioRef.current?.playMenuClick();
-              setShowOptions(true);
-            }}
-            onWatchIntro={() => {
-              audioRef.current?.unlock();
-              audioRef.current?.playMenuClick();
-              engineRef.current?.startIntroCutscene();
-            }}
-          />
-        );
-      })()}
+      {hud.screen === 'title' &&
+        !showChapters &&
+        !showOptions &&
+        !showPostGame &&
+        !showMemoryCard &&
+        !loadingStageTitle && (() => {
+          const continueId = resolveContinueStageId(progress, MAIN_CAMPAIGN_STAGE_ORDER);
+          const continueStage = continueId ? STAGES[continueId] : null;
+          return (
+            <TitleScreen
+              anyModalOpen={showChapters || showOptions || showPostGame || showMemoryCard}
+              campaignCompleted={campaignCompleted}
+              onOpenPostGame={() => {
+                audioRef.current?.unlock();
+                audioRef.current?.playMenuClick();
+                setShowPostGame(true);
+              }}
+              continueStageTitle={
+                continueStage ? `CH ${continueStage.chapter} · ${continueStage.title}` : null
+              }
+              onContinue={continueId ? () => startStage(continueId, false) : undefined}
+              onStart={() => startStage('ch1-level', false)}
+              onOpenChapters={() => {
+                audioRef.current?.unlock();
+                audioRef.current?.playMenuClick();
+                engineRef.current?.setMusicTheme('island');
+                setShowChapters(true);
+              }}
+              onOpenMemoryCard={() => {
+                audioRef.current?.unlock();
+                audioRef.current?.playMenuClick();
+                setShowMemoryCard(true);
+              }}
+              activeSlotSummary={{
+                slotId: activeSlotSummary.slotId,
+                empty: activeSlotSummary.empty,
+                completionPct: activeSlotSummary.completionPct,
+                gemsCount: activeSlotSummary.gemsCount,
+                relicsCount: activeSlotSummary.relicsCount,
+              }}
+              onOpenOptions={() => {
+                audioRef.current?.unlock();
+                audioRef.current?.playMenuClick();
+                setShowOptions(true);
+              }}
+              onWatchIntro={() => {
+                audioRef.current?.unlock();
+                audioRef.current?.playMenuClick();
+                engineRef.current?.startIntroCutscene();
+              }}
+            />
+          );
+        })()}
 
       {/* PS1 Opening Cutscene Overlay (2-min idle attract mode / Watch Intro) */}
       {hud.screen === 'cutscene' && (
@@ -643,6 +888,7 @@ export default function App() {
           !loadingStageTitle &&
           !showChapters &&
           !showOptions &&
+          !showPostGame &&
           (options.touchControls === 'on' ||
             (options.touchControls === 'auto' && hasTouchDevice));
         return (
@@ -666,9 +912,15 @@ export default function App() {
       })()}
 
       {/* Pause Modal */}
-      {hud.screen === 'paused' && !showChapters && !showOptions && !loadingStageTitle && (
+      {hud.screen === 'paused' && !showChapters && !showOptions && !showPostGame && !loadingStageTitle && (
         <PauseModal
           stageTitle={`Chapter ${hud.chapter} · ${hud.stageTitle}`}
+          timeTrialActive={hud.timeTrialStatus === 'running' || hud.timeTrialStatus === 'frozen'}
+          onRetryTimeTrial={() => {
+            audioRef.current?.playMenuClick();
+            engineRef.current?.setScreenState('playing');
+            engineRef.current?.restartTimeTrial();
+          }}
           onResume={() => engineRef.current?.setScreenState('playing')}
           onRestart={() => startStage(hud.stageId, false)}
           onOpenOptions={() => {
@@ -684,10 +936,15 @@ export default function App() {
       )}
 
       {/* Victory / Game Over Modal */}
-      {hud.screen === 'gameover' && !loadingStageTitle && (
+      {hud.screen === 'gameover' && !showChapters && !showOptions && !showPostGame && !loadingStageTitle && (
         <OutcomeModal
           hud={hud}
           onContinue={(nextId) => startStage(nextId, true)}
+          onOpenPostGame={() => {
+            audioRef.current?.playMenuClick();
+            engineRef.current?.setScreenState('title');
+            setShowPostGame(true);
+          }}
           onRetry={() => startStage(hud.stageId, false)}
           onTitle={() => engineRef.current?.setScreenState('title')}
         />
@@ -699,8 +956,49 @@ export default function App() {
           progress={progress}
           stormyUnlocked={stormyUnlocked}
           roadUnlocked={roadUnlocked}
+          campaignCompleted={campaignCompleted}
+          onOpenPostGame={() => {
+            setShowChapters(false);
+            setShowPostGame(true);
+          }}
           onSelectStage={(id) => startStage(id, false)}
           onClose={() => setShowChapters(false)}
+        />
+      )}
+
+      {/* Post-Game Hub Modal */}
+      {showPostGame && (
+        <PostGameModal
+          progress={progress}
+          stormyUnlocked={stormyUnlocked}
+          roadUnlocked={roadUnlocked}
+          turboMode={postGameTurbo}
+          onToggleTurbo={() =>
+            setMemoryCard((prev) =>
+              updateSlotData(prev, prev.activeSlotId, {
+                turboMode: !prev.slots[prev.activeSlotId].turboMode,
+              }),
+            )
+          }
+          onLaunchStage={(id) => startStage(id, false)}
+          onOpenChapters={() => {
+            setShowPostGame(false);
+            engineRef.current?.setMusicTheme('island');
+            setShowChapters(true);
+          }}
+          onClose={() => setShowPostGame(false)}
+        />
+      )}
+
+      {/* Classic 3-Slot PS1 Memory Card Modal */}
+      {showMemoryCard && (
+        <MemoryCardModal
+          memoryCard={memoryCard}
+          onSelectSlot={handleSelectMemorySlot}
+          onStartNewGame={handleNewGameMemorySlot}
+          onCopySlot={handleCopyMemorySlot}
+          onDeleteSlot={handleDeleteMemorySlot}
+          onClose={() => setShowMemoryCard(false)}
         />
       )}
 
@@ -718,10 +1016,19 @@ export default function App() {
       {loadingStageTitle && (
         <LoadingScreen
           stageTitle={loadingStageTitle}
-          durationMs={holdLoadingPreview ? 60000 : 15000}
+          durationMs={holdLoadingPreview ? 60000 : 2200}
           onComplete={handleLoadingComplete}
         />
       )}
+
+      {/* Suspense Blackout Curtain (after every death & Game Over transitions) */}
+      <div
+        aria-hidden="true"
+        data-testid="death-blackout-curtain"
+        data-fade-opacity={hud.screenFadeOpacity.toFixed(3)}
+        style={{ opacity: hud.screenFadeOpacity }}
+        className="fixed inset-0 z-40 bg-black pointer-events-none"
+      />
     </main>
   );
 }

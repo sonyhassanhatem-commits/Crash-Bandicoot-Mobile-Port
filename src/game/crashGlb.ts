@@ -68,7 +68,7 @@ export function loadCrashGlbRig(
   onError?: (err: unknown) => void,
 ): void {
   const loader = new GLTFLoader();
-  const url = encodeURI('/crash_bandicoot_rig (1).glb');
+  const url = encodeURI('./crash_bandicoot_rig (1).glb');
 
   loader.load(
     url,

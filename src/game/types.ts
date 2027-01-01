@@ -1,3 +1,5 @@
+import type { PerfMode } from './mobileProfile';
+
 export type GameScreenState = 'title' | 'cutscene' | 'playing' | 'paused' | 'gameover';
 
 export type StageId =
@@ -17,11 +19,23 @@ export type StageId =
   | 'road-to-nowhere'
   | 'bonus-tawna'
   | 'bonus-brio'
-  | 'bonus-cortex';
+  | 'bonus-cortex'
+  | 'side-coconut-run'
+  | 'side-slime-lab'
+  | 'side-shadow-keep';
 
 export type BonusTokenKind = 'tawna' | 'brio' | 'cortex';
 
-export type StageTheme = 'beach' | 'ruins' | 'volcano' | 'machinery' | 'toxic' | 'castle';
+export type StageTheme =
+  | 'beach'
+  | 'ruins'
+  | 'volcano'
+  | 'machinery'
+  | 'toxic'
+  | 'castle'
+  | 'arctic'
+  | 'sky'
+  | 'crystal';
 
 export type MusicTheme = StageTheme | 'boss' | 'island';
 
@@ -49,7 +63,28 @@ export type CrateKind =
   | 'mask'
   | 'hidden'
   | 'iron'
-  | 'switch';
+  | 'switch'
+  | 'time1'
+  | 'time2'
+  | 'time3';
+
+export type TimeTrialStatus = 'inactive' | 'ready' | 'running' | 'frozen' | 'completed';
+
+export type MemoryCardSlotId = 1 | 2 | 3;
+
+export interface MemoryCardSlotData {
+  slotId: MemoryCardSlotId;
+  progress: ProgressMap;
+  stormyUnlocked: boolean;
+  roadUnlocked: boolean;
+  turboMode: boolean;
+  updatedAt: number | null;
+}
+
+export interface MemoryCardState {
+  activeSlotId: MemoryCardSlotId;
+  slots: Record<MemoryCardSlotId, MemoryCardSlotData>;
+}
 
 export type EnemyKind =
   | 'crab'
@@ -67,7 +102,13 @@ export type EnemyKind =
   | 'toxicRat'
   | 'castleGuard'
   | 'gargoyle'
-  | 'condor';
+  | 'condor'
+  | 'yeti'
+  | 'frostPenguin'
+  | 'cloudKnight'
+  | 'windSprite'
+  | 'crystalGolem'
+  | 'geodeBeetle';
 
 export type HazardKind =
   | 'boulder'
@@ -78,6 +119,7 @@ export type HazardKind =
   | 'lavaGeyser'
   | 'steamJet'
   | 'shockCoil'
+  | 'fireHazard'
   | 'pendulumBlade'
   | 'spikeRoller'
   | 'ceilingSpike';
@@ -98,6 +140,19 @@ export type DeathStyle =
   | 'eaten'
   | 'spinFaint';
 
+export type RideObstacleShape = 'dodge' | 'jump' | 'spin';
+
+export interface RideObstacleDef {
+  id: string;
+  shape: RideObstacleShape;
+  dist: number;
+  laneX: number;
+  w: number;
+  h: number;
+  d: number;
+  color?: number;
+}
+
 export interface PlatformDef {
   id: string;
   x: number;
@@ -106,11 +161,25 @@ export interface PlatformDef {
   w: number;
   h: number;
   d: number;
-  kind?: 'solid' | 'moving' | 'crumbling' | 'hollow' | 'ice' | 'bridge' | 'switchBridge';
+  kind?:
+    | 'solid'
+    | 'moving'
+    | 'crumbling'
+    | 'hollow'
+    | 'ice'
+    | 'bridge'
+    | 'switchBridge'
+    | 'driftLeaf'
+    | 'rideFloor';
   moveAxis?: 'x' | 'y' | 'z';
   moveAmp?: number;
   moveSpeed?: number;
   movePhase?: number;
+  triggerOnStand?: boolean;
+  rideVecX?: number;
+  rideVecZ?: number;
+  rideSpeed?: number;
+  rideObstacles?: RideObstacleDef[];
   tint?:
     | 'sand'
     | 'grass'
@@ -127,7 +196,10 @@ export interface PlatformDef {
     | 'lilypad'
     | 'cloverpad'
     | 'log'
-    | 'redStair';
+    | 'redStair'
+    | 'snow'
+    | 'marble'
+    | 'crystalSlab';
 }
 
 export interface CameraZoneDef {
@@ -212,12 +284,15 @@ export interface PropDef {
     | 'vaultWall'
     | 'toxicLabGuy'
     | 'console'
-    | 'mushroom';
+    | 'mushroom'
+    | 'wallCutout';
   x: number;
   y: number;
   z: number;
   scale?: number;
   rotY?: number;
+  cutoutStyle?: 'arch' | 'window' | 'round' | 'crystal';
+  cutoutColor?: number;
 }
 
 export interface StageDef {
@@ -229,6 +304,7 @@ export interface StageDef {
   kind: StageKind;
   secret?: boolean;
   bonus?: boolean;
+  postgameSide?: boolean;
   bonusKind?: BonusTokenKind;
   nextStageId: StageId | null;
   spawn: { x: number; y: number; z: number };
@@ -257,6 +333,7 @@ export interface GameOptions {
   cameraShake: boolean;
   muted: boolean;
   touchControls: TouchControlsMode;
+  perfMode: PerfMode;
 }
 
 export interface HudSnapshot {
@@ -290,8 +367,23 @@ export interface HudSnapshot {
   bonusTokens: Record<BonusTokenKind, number>;
   inBonusRound: boolean;
   activeBonusKind: BonusTokenKind | null;
+  bonusFruits: number;
+  bonusLives: number;
+  bonusLostActive: boolean;
+  bonusDropFruitSeq: number;
+  bonusDropCrateSeq: number;
+  bonusDropLifeSeq: number;
   godMode: boolean;
   superJump: boolean;
+  turboMode: boolean;
+  screenFadeOpacity: number;
+  timeTrialEligible: boolean;
+  timeTrialStatus: TimeTrialStatus;
+  timeTrialClockSeconds: number;
+  timeTrialFreezeRemaining: number;
+  timeTrialTargetTier: RelicTier;
+  timeTrialNextTargetSeconds: number | null;
+  timeTrialCompleted: boolean;
 }
 
 export interface StageProgress {

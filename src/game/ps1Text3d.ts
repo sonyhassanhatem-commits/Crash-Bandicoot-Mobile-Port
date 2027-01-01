@@ -718,6 +718,14 @@ export function buildCrashLetterShape(char: string): THREE.Shape | null {
         [-0.28, -0.12],
       ]);
 
+    case '_':
+      return makePolygonShape([
+        [-0.38, -0.26],
+        [0.38, -0.26],
+        [0.38, -0.49],
+        [-0.38, -0.49],
+      ]);
+
     case '.':
       return makePolygonShape([
         [-0.14, -0.22],
@@ -733,6 +741,151 @@ export function buildCrashLetterShape(char: string): THREE.Shape | null {
         [-0.12, -0.49],
         [-0.34, -0.49],
       ]);
+
+    case '?':
+      return makePolygonShape([
+        [-0.28, 0.44],
+        [0.06, 0.55],
+        [0.36, 0.4],
+        [0.42, 0.14],
+        [0.24, -0.06],
+        [0.08, -0.14],
+        [0.08, -0.22],
+        [-0.16, -0.22],
+        [-0.16, -0.04],
+        [0.02, 0.08],
+        [0.16, 0.18],
+        [0.12, 0.3],
+        [-0.06, 0.32],
+        [-0.2, 0.22],
+        [-0.34, 0.3],
+      ]);
+
+    case ':':
+      return makePolygonShape([
+        [-0.15, 0.34],
+        [0.15, 0.34],
+        [0.15, 0.08],
+        [-0.15, 0.08],
+      ]);
+
+    case '!':
+      return makePolygonShape([
+        [-0.15, 0.54],
+        [0.18, 0.54],
+        [0.11, -0.18],
+        [-0.11, -0.18],
+      ]);
+
+    case '+':
+      return makePolygonShape([
+        [-0.14, 0.38],
+        [0.14, 0.38],
+        [0.14, 0.13],
+        [0.38, 0.13],
+        [0.38, -0.13],
+        [0.14, -0.13],
+        [0.14, -0.38],
+        [-0.14, -0.38],
+        [-0.14, -0.13],
+        [-0.38, -0.13],
+        [-0.38, 0.13],
+        [-0.14, 0.13],
+      ]);
+
+    case '%': {
+      const s = makePolygonShape([
+        [0.14, 0.52],
+        [0.38, 0.52],
+        [-0.14, -0.5],
+        [-0.38, -0.5],
+      ]);
+      return s;
+    }
+
+    case '·':
+    case '•':
+      return makePolygonShape([
+        [-0.16, 0.16],
+        [0.16, 0.16],
+        [0.16, -0.16],
+        [-0.16, -0.16],
+      ]);
+
+    case ',':
+      return makePolygonShape([
+        [-0.1, -0.18],
+        [0.16, -0.18],
+        [0.12, -0.42],
+        [-0.08, -0.58],
+        [-0.2, -0.44],
+        [-0.06, -0.34],
+      ]);
+
+    case '(':
+      return makePolygonShape([
+        [0.16, 0.54],
+        [0.3, 0.38],
+        [0.06, 0.0],
+        [0.3, -0.38],
+        [0.16, -0.54],
+        [-0.12, -0.32],
+        [-0.22, 0.0],
+        [-0.12, 0.32],
+      ]);
+
+    case ')':
+      return makePolygonShape([
+        [-0.16, 0.54],
+        [0.12, 0.32],
+        [0.22, 0.0],
+        [0.12, -0.32],
+        [-0.16, -0.54],
+        [-0.3, -0.38],
+        [-0.06, 0.0],
+        [-0.3, 0.38],
+      ]);
+
+    case '=':
+      return makePolygonShape([
+        [-0.32, 0.26],
+        [0.32, 0.26],
+        [0.32, 0.06],
+        [-0.32, 0.06],
+      ]);
+
+    case '&': {
+      const s = makePolygonShape([
+        [-0.12, 0.54],
+        [0.24, 0.48],
+        [0.3, 0.22],
+        [0.14, 0.02],
+        [0.42, -0.38],
+        [0.2, -0.5],
+        [-0.04, -0.44],
+        [-0.36, -0.44],
+        [-0.42, -0.14],
+        [-0.22, 0.06],
+        [-0.32, 0.32],
+      ]);
+      s.holes.push(
+        makePolygonPath([
+          [-0.08, 0.32],
+          [0.08, 0.3],
+          [0.08, 0.14],
+          [-0.08, 0.16],
+        ]),
+      );
+      s.holes.push(
+        makePolygonPath([
+          [-0.18, -0.16],
+          [-0.06, -0.06],
+          [0.1, -0.26],
+          [-0.08, -0.32],
+        ]),
+      );
+      return s;
+    }
 
     default:
       return makePolygonShape([
@@ -845,6 +998,26 @@ export function createPs1WordGroup(
     );
     mesh.rotation.z = (item.idx % 2 === 0 ? 1 : -1) * 0.048;
     group.add(mesh);
+
+    if (item.ch === '?') {
+      const dotShape = makePolygonShape([
+        [-0.14, -0.31],
+        [0.14, -0.31],
+        [0.14, -0.52],
+        [-0.14, -0.52],
+      ]);
+      const dotGeo = new THREE.ExtrudeGeometry(dotShape, {
+        depth,
+        bevelEnabled: true,
+        bevelThickness: bevelT,
+        bevelSize: bevelS,
+        bevelSegments: 1,
+        curveSegments: 1,
+      });
+      dotGeo.translate(0, 0, -depth * 0.5);
+      const dotMesh = new THREE.Mesh(dotGeo, [frontMat, sideMat]);
+      mesh.add(dotMesh);
+    }
   }
 
   return { group, width: totalWidth, frontMat, sideMat };

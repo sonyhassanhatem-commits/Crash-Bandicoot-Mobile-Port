@@ -16,6 +16,7 @@ export interface GamepadSnapshot {
   dpadRight: boolean;
   jump: boolean;
   spin: boolean;
+  hudPeek: boolean;
   confirm: boolean;
   back: boolean;
   select: boolean;
@@ -113,6 +114,7 @@ export function readGamepadSnapshot(pad: Gamepad | null): GamepadSnapshot {
       dpadRight: false,
       jump: false,
       spin: false,
+      hudPeek: false,
       confirm: false,
       back: false,
       select: false,
@@ -178,6 +180,7 @@ export function readGamepadSnapshot(pad: Gamepad | null): GamepadSnapshot {
     dpadRight: dpadRight || stick.x > 0.55,
     jump: cross,
     spin: square || circle || triangle || l1 || r1,
+    hudPeek: triangle,
     confirm: cross,
     back: circle,
     select,

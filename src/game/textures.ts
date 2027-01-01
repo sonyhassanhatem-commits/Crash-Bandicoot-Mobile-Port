@@ -101,6 +101,9 @@ export interface Ps1TextureSet {
   crateHidden: THREE.CanvasTexture;
   crateIron: THREE.CanvasTexture;
   crateSwitch: THREE.CanvasTexture;
+  crateTime1: THREE.CanvasTexture;
+  crateTime2: THREE.CanvasTexture;
+  crateTime3: THREE.CanvasTexture;
   pitFade: THREE.CanvasTexture;
   pitStoneWall: THREE.CanvasTexture;
   pitPillarTop: THREE.CanvasTexture;
@@ -110,6 +113,15 @@ export interface Ps1TextureSet {
   fernLeaf: THREE.CanvasTexture;
   magentaPlant: THREE.CanvasTexture;
   stoneWheel: THREE.CanvasTexture;
+  snow: THREE.CanvasTexture;
+  glacierWall: THREE.CanvasTexture;
+  marble: THREE.CanvasTexture;
+  skyBrick: THREE.CanvasTexture;
+  crystalRock: THREE.CanvasTexture;
+  crystalSlab: THREE.CanvasTexture;
+  aztecRelief: THREE.CanvasTexture;
+  sunsetSky: THREE.CanvasTexture;
+  sunsetTrim: THREE.CanvasTexture;
   contactShadow: THREE.CanvasTexture;
   skeletonSilhouette: THREE.CanvasTexture;
   dispose: () => void;
@@ -403,106 +415,103 @@ export function createPs1Textures(): Ps1TextureSet {
     for (let y = 1; y < s; y += 7) ctx.fillRect((y * 7) % (s - 3), y, 4, 3);
   }, 6, 3, 20);
 
-  // Rushing dark forest-teal river water with organic wavy PS1 ripples (00:10..02:20)
+  // Deep dark ink-emerald rushing river water with organic swirling PS1 stream ripples (no polka-dots)
   const riverWater = makePixelCanvasTexture(64, (ctx, s) => {
-    ctx.fillStyle = '#04191c';
+    ctx.fillStyle = '#03120f';
     ctx.fillRect(0, 0, s, s);
     for (let y = 0; y < s; y += 2) {
       for (let x = 0; x < s; x += 2) {
-        const w = Math.sin(x * 0.28 + Math.sin(y * 0.19) * 1.4) + Math.cos(y * 0.24 - x * 0.11);
-        if (w > 1.15) {
-          ctx.fillStyle = '#144d52';
+        const swirl =
+          Math.sin(x * 0.24 + Math.sin(y * 0.17) * 1.65) +
+          Math.cos(y * 0.22 - x * 0.13) +
+          Math.sin((x + y) * 0.14) * 0.45;
+        if (swirl > 1.25) {
+          ctx.fillStyle = '#124638';
           ctx.fillRect(x, y, 2, 3);
-        } else if (w > 0.35) {
-          ctx.fillStyle = '#0a2f33';
+        } else if (swirl > 0.45) {
+          ctx.fillStyle = '#0a2d24';
           ctx.fillRect(x, y, 2, 2);
-        } else if (w < -1.1) {
-          ctx.fillStyle = '#021012';
+        } else if (swirl < -0.95) {
+          ctx.fillStyle = '#010907';
           ctx.fillRect(x, y, 2, 2);
         }
       }
     }
-    ctx.fillStyle = '#53b8bf';
-    for (let i = 0; i < 14; i++) {
-      ctx.fillRect((i * 21 + 5) % s, (i * 13 + 3) % s, 2, 2);
-    }
   }, 6, 3, 18);
 
-  // Thin jagged frothy whitewater shoreline ribbon (matches riverWater #04191c base -> jagged white/ice crest)
+  // Thick jagged frothy whitewater shoreline rapids matching dark ink-emerald river edge
   const shoreFoam = makePixelCanvasTexture(32, (ctx, s) => {
-    ctx.fillStyle = '#04191c';
+    ctx.fillStyle = '#03120f';
     ctx.fillRect(0, 0, s, s);
     for (let y = 0; y < s; y++) {
-      const wave = Math.round(Math.sin(y * 0.38) * 3 + Math.cos(y * 0.85) * 2);
-      const xStart = Math.max(8, 16 + wave);
-      ctx.fillStyle = '#18525a';
-      ctx.fillRect(xStart - 3, y, s - (xStart - 3), 1);
-      ctx.fillStyle = '#8be4f0';
+      const wave = Math.round(Math.sin(y * 0.42) * 3.5 + Math.cos(y * 0.92) * 2.2);
+      const xStart = Math.max(5, 11 + wave);
+      ctx.fillStyle = '#14555e';
+      ctx.fillRect(Math.max(2, xStart - 4), y, s - Math.max(2, xStart - 4), 1);
+      ctx.fillStyle = '#6ad9eb';
       ctx.fillRect(xStart, y, s - xStart, 1);
-      ctx.fillStyle = '#f0fcff';
-      ctx.fillRect(xStart + 3, y, Math.max(2, s - xStart - 5), 1);
-      if (y % 5 === 0) {
-        ctx.fillStyle = '#c8f3fc';
-        ctx.fillRect(Math.max(4, xStart - 5), y, 3, 2);
+      ctx.fillStyle = '#f2fdff';
+      ctx.fillRect(xStart + 3, y, Math.max(3, s - xStart - 4), 1);
+      if (y % 4 === 0) {
+        ctx.fillStyle = '#baf1fb';
+        ctx.fillRect(Math.max(2, xStart - 4), y, 3, 2);
+      }
+      if (y % 7 === 0) {
+        ctx.fillStyle = '#062624';
+        ctx.fillRect(xStart + 7, y, 3, 2);
       }
     }
   }, 6, 1, 24);
 
-  // Vertically ribbed warm reddish-brown mud riverbank (00:07..01:53)
+  // Vertically ribbed warm dark reddish-brown mud riverbank
   const mudBank = makePixelCanvasTexture(32, (ctx, s) => {
-    ctx.fillStyle = '#5a280e';
+    ctx.fillStyle = '#5c260d';
     ctx.fillRect(0, 0, s, s);
     for (let x = 0; x < s; x += 4) {
-      ctx.fillStyle = x % 8 === 0 ? '#783816' : '#3d1907';
+      ctx.fillStyle = x % 8 === 0 ? '#7c3614' : '#3d1706';
       ctx.fillRect(x, 0, 2, s);
     }
-    ctx.fillStyle = '#291004';
+    ctx.fillStyle = '#280d03';
     for (let i = 0; i < 20; i++) {
       ctx.fillRect((i * 11) % s, (i * 17) % s, 2, 5);
     }
   }, 6, 4, 24);
 
-  // Veined PS1 Up The Creek giant green lilypad with pale ribs + golden central rosette
+  // Veined PS1 Upstream banana-leaf river pad (ribbed emerald center vein + angled feather veins, no yellow flower)
   const lilypad = makePixelCanvasTexture(64, (ctx, s) => {
     const cx = s / 2;
     const cy = s / 2;
-    ctx.fillStyle = '#18540f';
+    ctx.fillStyle = '#0e4209';
     ctx.fillRect(0, 0, s, s);
 
     const radGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, s * 0.48);
-    radGrad.addColorStop(0, '#44b825');
-    radGrad.addColorStop(0.65, '#2b8a18');
-    radGrad.addColorStop(1, '#144d0c');
+    radGrad.addColorStop(0, '#3cb822');
+    radGrad.addColorStop(0.62, '#247f14');
+    radGrad.addColorStop(1, '#10470a');
     ctx.fillStyle = radGrad;
     ctx.beginPath();
-    ctx.arc(cx, cy, s * 0.47, 0.22, Math.PI * 2 - 0.22);
-    ctx.lineTo(cx, cy);
-    ctx.closePath();
+    ctx.ellipse(cx, cy, s * 0.46, s * 0.48, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Radial leaf ribs
-    ctx.strokeStyle = '#6fe33b';
-    ctx.lineWidth = 1.6;
-    for (let i = 0; i < 10; i++) {
-      const a = 0.38 + (i / 10) * (Math.PI * 2 - 0.76);
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + Math.cos(a) * (s * 0.43), cy + Math.sin(a) * (s * 0.43));
-      ctx.stroke();
-    }
-
-    // Center golden flower rosette
-    ctx.fillStyle = '#ffe033';
-    for (let p = 0; p < 5; p++) {
-      const a = (p / 5) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.arc(cx + Math.cos(a) * 4.2, cy + Math.sin(a) * 4.2, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = '#5c3c08';
+    // Central leaf midrib spine + angled feather veins
+    ctx.strokeStyle = '#6fe83d';
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.arc(cx, cy, 2.2, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(cx, s * 0.04);
+    ctx.lineTo(cx, s * 0.96);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#57cc2b';
+    ctx.lineWidth = 1.4;
+    for (let i = -3; i <= 3; i++) {
+      const yBase = cy + i * 7;
+      for (const side of [-1, 1] as const) {
+        ctx.beginPath();
+        ctx.moveTo(cx, yBase);
+        ctx.lineTo(cx + side * (s * 0.41), yBase - 6);
+        ctx.stroke();
+      }
+    }
   }, 7);
   lilypad.wrapS = THREE.ClampToEdgeWrapping;
   lilypad.wrapT = THREE.ClampToEdgeWrapping;
@@ -868,6 +877,63 @@ export function createPs1Textures(): Ps1TextureSet {
 
   const crateTnt1 = makePixelCanvasTexture(64, (ctx, s) => {
     drawTntFace(ctx, s, '1', 30);
+  }, 7);
+
+  const drawTimeCrateFace = (
+    ctx: CanvasRenderingContext2D,
+    s: number,
+    digit: '1' | '2' | '3',
+  ) => {
+    // Clean bright golden-yellow panel without diagonal X-bars obscuring the digit
+    ctx.fillStyle = '#ffe63b';
+    ctx.fillRect(0, 0, s, s);
+    for (let y = 0; y < s; y += 8) {
+      ctx.fillStyle = '#f0ba18';
+      ctx.fillRect(0, y, s, 2);
+    }
+
+    // Outer raised golden-amber frame + dark PS1 seam & corner rivets
+    const rim = Math.max(4, Math.round(s * 0.11));
+    ctx.fillStyle = '#b87309';
+    ctx.fillRect(0, 0, s, rim);
+    ctx.fillRect(0, s - rim, s, rim);
+    ctx.fillRect(0, 0, rim, s);
+    ctx.fillRect(s - rim, 0, rim, s);
+
+    ctx.strokeStyle = '#261202';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, s - 2, s - 2);
+    ctx.strokeRect(rim, rim, s - rim * 2, s - rim * 2);
+
+    ctx.fillStyle = '#2e1604';
+    for (const px of [3, s - 6]) {
+      for (const py of [3, s - 6]) {
+        ctx.fillRect(px, py, 3, 3);
+      }
+    }
+
+    // Crisp dark numeral with warm cream halo for instant distance legibility
+    ctx.font = 'bold 42px Impact, "Arial Black", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#fff9bd';
+    ctx.strokeText(digit, s / 2, s / 2 + 2);
+    ctx.fillStyle = '#1b0d02';
+    ctx.fillText(digit, s / 2, s / 2 + 2);
+  };
+
+  const crateTime1 = makePixelCanvasTexture(64, (ctx, s) => {
+    drawTimeCrateFace(ctx, s, '1');
+  }, 7);
+
+  const crateTime2 = makePixelCanvasTexture(64, (ctx, s) => {
+    drawTimeCrateFace(ctx, s, '2');
+  }, 7);
+
+  const crateTime3 = makePixelCanvasTexture(64, (ctx, s) => {
+    drawTimeCrateFace(ctx, s, '3');
   }, 7);
 
   const crateNitro = makePixelCanvasTexture(64, (ctx, s) => {
@@ -1500,13 +1566,595 @@ export function createPs1Textures(): Ps1TextureSet {
   skeletonSilhouette.wrapT = THREE.ClampToEdgeWrapping;
   skeletonSilhouette.needsUpdate = true;
 
+  // Rich PS1 packed snow crust with wind-drifted cyan hollows, sparkling frost crystals, and sled/boot treads
+  const snow = makePixelCanvasTexture(64, (ctx, s) => {
+    const grad = ctx.createLinearGradient(0, 0, s, s);
+    grad.addColorStop(0, '#f2fbff');
+    grad.addColorStop(0.5, '#d8f0fa');
+    grad.addColorStop(1, '#c2e4f5');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, s, s);
+
+    // Wind-carved soft snow drifts
+    for (let i = 0; i < 6; i++) {
+      const y = i * 11 + 2;
+      ctx.fillStyle = '#b4daee';
+      ctx.beginPath();
+      ctx.moveTo(0, y + 3);
+      ctx.quadraticCurveTo(s * 0.28, y - 2, s * 0.55, y + 2);
+      ctx.quadraticCurveTo(s * 0.82, y + 6, s, y + 2);
+      ctx.lineTo(s, y + 6);
+      ctx.quadraticCurveTo(s * 0.78, y + 9, s * 0.5, y + 5);
+      ctx.quadraticCurveTo(s * 0.22, y + 1, 0, y + 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sunlit drift crest highlight
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect((i * 13) % s, y, 18, 2);
+      ctx.fillRect(((i * 13) + 28) % s, y + 1, 10, 1);
+    }
+
+    // Subtle packed icy slab fissures underneath the drift
+    ctx.fillStyle = '#7bb8d9';
+    ctx.fillRect(0, 31, s, 1);
+    ctx.fillRect(21, 0, 1, 31);
+    ctx.fillRect(46, 32, 1, 32);
+
+    // Boot-tread / frost dimples
+    ctx.fillStyle = '#9ecae3';
+    for (const [dx, dy] of [[9, 10], [14, 13], [36, 22], [41, 25], [18, 45], [23, 49], [52, 54]]) {
+      ctx.fillRect(dx, dy, 4, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(dx, dy - 1, 3, 1);
+      ctx.fillStyle = '#9ecae3';
+    }
+
+    // Crisp diamond frost sparkles
+    ctx.fillStyle = '#ffffff';
+    for (const [sx, sy] of [[5, 6], [28, 12], [58, 9], [12, 37], [44, 41], [31, 57], [60, 48]]) {
+      ctx.fillRect(sx, sy, 2, 2);
+      ctx.fillStyle = '#7fe8ff';
+      ctx.fillRect(sx + 2, sy, 1, 1);
+      ctx.fillStyle = '#ffffff';
+    }
+  }, 8);
+
+  // Carved arctic glacier ice-cliff masonry with vertical frost cracks, deep teal crevasses, and icicle ridges
+  const glacierWall = makePixelCanvasTexture(64, (ctx, s) => {
+    const grad = ctx.createLinearGradient(0, 0, 0, s);
+    grad.addColorStop(0, '#a8e8ff');
+    grad.addColorStop(0.32, '#57bce0');
+    grad.addColorStop(0.7, '#2d82ab');
+    grad.addColorStop(1, '#184b6e');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, s, s);
+
+    // Layered glacial ice-block courses
+    const rows = [0, 16, 32, 48];
+    for (let r = 0; r < rows.length; r++) {
+      const y = rows[r];
+      const offset = r % 2 === 0 ? 0 : 16;
+      // Snow cap lip on each block course
+      ctx.fillStyle = r === 0 ? '#eefaff' : '#9ee6fc';
+      ctx.fillRect(0, y, s, 2);
+      // Dark crevasse shadow seam
+      ctx.fillStyle = '#113754';
+      ctx.fillRect(0, y + 15, s, 1);
+
+      for (let x = offset; x < s; x += 32) {
+        const bx = x % s;
+        // Translucent facet highlight diagonally across block
+        ctx.fillStyle = 'rgba(220, 250, 255, 0.34)';
+        ctx.beginPath();
+        ctx.moveTo(bx + 2, y + 2);
+        ctx.lineTo(bx + 15, y + 2);
+        ctx.lineTo(bx + 6, y + 14);
+        ctx.lineTo(bx + 1, y + 14);
+        ctx.closePath();
+        ctx.fill();
+
+        // Deep ice-blue bevel shade on right edge
+        ctx.fillStyle = 'rgba(12, 48, 76, 0.45)';
+        ctx.fillRect((bx + 28) % s, y + 2, 4, 13);
+
+        // Vertical block seam & jagged crack
+        ctx.fillStyle = '#0e2d45';
+        ctx.fillRect(bx, y, 2, 16);
+        ctx.fillStyle = '#d4f6ff';
+        ctx.fillRect((bx + 19) % s, y + 4, 1, 7);
+        ctx.fillRect((bx + 20) % s, y + 8, 1, 4);
+      }
+    }
+
+    // Hanging icicle ridges along upper edge
+    ctx.fillStyle = '#e0f8ff';
+    for (let x = 2; x < s; x += 8) {
+      const h = 4 + ((x * 7) % 9);
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + 4, 0);
+      ctx.lineTo(x + 2, h);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }, 8);
+
+  // Veined classical cream-and-gold temple marble tiles with ashlar seams & Greek-key gold border
+  const marble = makePixelCanvasTexture(64, (ctx, s) => {
+    const grad = ctx.createLinearGradient(0, 0, s, s);
+    grad.addColorStop(0, '#fcf4e3');
+    grad.addColorStop(0.55, '#ebd7b5');
+    grad.addColorStop(1, '#d9ba8f');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, s, s);
+
+    // 2x2 chamfered marble tile grid
+    for (let ty = 0; ty < 2; ty++) {
+      for (let tx = 0; tx < 2; tx++) {
+        const ox = tx * 32;
+        const oy = ty * 32;
+        // Subtle per-tile tone variation
+        ctx.fillStyle = (tx + ty) % 2 === 0 ? 'rgba(255,248,232,0.45)' : 'rgba(209,174,128,0.25)';
+        ctx.fillRect(ox + 1, oy + 1, 30, 30);
+
+        // Chiseled sunlit top-left bevel & warm shaded bottom-right bevel
+        ctx.fillStyle = '#fff9ec';
+        ctx.fillRect(ox + 1, oy + 1, 29, 2);
+        ctx.fillRect(ox + 1, oy + 1, 2, 29);
+        ctx.fillStyle = '#b08b5e';
+        ctx.fillRect(ox + 1, oy + 29, 30, 2);
+        ctx.fillRect(ox + 29, oy + 1, 2, 30);
+
+        // Diagonal ochre & rose-gold marble veins
+        ctx.strokeStyle = '#c49b6c';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(ox + 3, oy + 8 + tx * 6);
+        ctx.lineTo(ox + 12, oy + 14 + ty * 4);
+        ctx.lineTo(ox + 22, oy + 10 + tx * 3);
+        ctx.lineTo(ox + 28, oy + 24);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#e3a68a';
+        ctx.beginPath();
+        ctx.moveTo(ox + 5, oy + 25);
+        ctx.lineTo(ox + 15, oy + 20);
+        ctx.lineTo(ox + 26, oy + 5);
+        ctx.stroke();
+
+        // Recessed mortar seams
+        ctx.strokeStyle = '#7c5c39';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(ox + 0.5, oy + 0.5, 31, 31);
+      }
+    }
+
+    // Inlaid gold center medallion diamond & border flecks
+    ctx.fillStyle = '#d99b26';
+    ctx.beginPath();
+    ctx.moveTo(32, 25);
+    ctx.lineTo(39, 32);
+    ctx.lineTo(32, 39);
+    ctx.lineTo(25, 32);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffdf78';
+    ctx.beginPath();
+    ctx.moveTo(32, 27);
+    ctx.lineTo(37, 32);
+    ctx.lineTo(32, 37);
+    ctx.lineTo(27, 32);
+    ctx.closePath();
+    ctx.fill();
+
+    // Fine gold trim strip near top/bottom
+    ctx.fillStyle = '#c9881a';
+    ctx.fillRect(0, 2, s, 1);
+    ctx.fillRect(0, s - 3, s, 1);
+  }, 8);
+
+  // Sun-bleached ivory skyway masonry with golden filigree band and carved stone relief
+  const skyBrick = makePixelCanvasTexture(64, (ctx, s) => {
+    const grad = ctx.createLinearGradient(0, 0, 0, s);
+    grad.addColorStop(0, '#fae8c8');
+    grad.addColorStop(0.5, '#e8c492');
+    grad.addColorStop(1, '#c99761');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, s, s);
+
+    // Ornate golden frieze band near the top
+    ctx.fillStyle = '#c4831b';
+    ctx.fillRect(0, 6, s, 8);
+    ctx.fillStyle = '#ffdf73';
+    for (let x = 0; x < s; x += 8) {
+      ctx.fillRect(x + 1, 8, 5, 2);
+      ctx.fillRect(x + 1, 10, 2, 2);
+      ctx.fillRect(x + 4, 12, 3, 1);
+    }
+
+    // Running-bond sculpted ivory stone blocks
+    for (let r = 0; r < 4; r++) {
+      const y = 16 + r * 12;
+      const shift = r % 2 === 0 ? 0 : 12;
+      ctx.fillStyle = '#855f38';
+      ctx.fillRect(0, y, s, 1);
+      for (let x = shift; x < s; x += 24) {
+        const bx = x % s;
+        ctx.fillStyle = '#fff5e0';
+        ctx.fillRect((bx + 1) % s, y + 1, 19, 2);
+        ctx.fillStyle = '#a87c4f';
+        ctx.fillRect((bx + 20) % s, y + 2, 3, 9);
+        ctx.fillStyle = '#7d5630';
+        ctx.fillRect(bx, y, 1, 12);
+        // Subtle sandstone grain
+        ctx.fillStyle = 'rgba(130, 82, 38, 0.25)';
+        ctx.fillRect((bx + 6) % s, y + 5, 4, 1);
+        ctx.fillRect((bx + 13) % s, y + 8, 5, 1);
+      }
+    }
+  }, 8);
+
+  // Deep indigo subterranean geode basalt rock with jagged stone facets & embedded cyan/magenta crystal pockets
+  const crystalRock = makePixelCanvasTexture(64, (ctx, s) => {
+    const grad = ctx.createLinearGradient(0, 0, s, s);
+    grad.addColorStop(0, '#2a1c54');
+    grad.addColorStop(0.5, '#1d123d');
+    grad.addColorStop(1, '#120a29');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, s, s);
+
+    // Jagged fractured slate polygons
+    const facets: Array<{ pts: Array<[number, number]>; fill: string; edge: string }> = [
+      { pts: [[0, 0], [22, 4], [18, 24], [0, 20]], fill: '#332266', edge: '#4d378c' },
+      { pts: [[22, 4], [48, 0], [42, 20], [18, 24]], fill: '#24164a', edge: '#3f2c75' },
+      { pts: [[48, 0], [64, 6], [64, 26], [42, 20]], fill: '#382570', edge: '#5a3ea6' },
+      { pts: [[0, 20], [18, 24], [26, 44], [0, 48]], fill: '#211442', edge: '#3e2973' },
+      { pts: [[18, 24], [42, 20], [48, 46], [26, 44]], fill: '#302061', edge: '#523c94' },
+      { pts: [[42, 20], [64, 26], [64, 52], [48, 46]], fill: '#25174d', edge: '#453080' },
+      { pts: [[0, 48], [26, 44], [30, 64], [0, 64]], fill: '#342466', edge: '#4f3a8f' },
+      { pts: [[26, 44], [48, 46], [64, 52], [64, 64], [30, 64]], fill: '#1c1038', edge: '#362366' },
+    ];
+    for (const f of facets) {
+      ctx.fillStyle = f.fill;
+      ctx.beginPath();
+      ctx.moveTo(f.pts[0][0], f.pts[0][1]);
+      for (let i = 1; i < f.pts.length; i++) ctx.lineTo(f.pts[i][0], f.pts[i][1]);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = f.edge;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    // Glowing mineral quartz veins cutting through rock
+    ctx.strokeStyle = '#38d8ff';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(4, 18);
+    ctx.lineTo(18, 24);
+    ctx.lineTo(28, 19);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ff49d8';
+    ctx.beginPath();
+    ctx.moveTo(38, 42);
+    ctx.lineTo(48, 46);
+    ctx.lineTo(59, 39);
+    ctx.stroke();
+
+    // Embedded tiny crystal shard clusters
+    ctx.fillStyle = '#57f2ff';
+    ctx.beginPath();
+    ctx.moveTo(15, 22);
+    ctx.lineTo(19, 14);
+    ctx.lineTo(22, 23);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ff6ae6';
+    ctx.beginPath();
+    ctx.moveTo(44, 48);
+    ctx.lineTo(49, 37);
+    ctx.lineTo(53, 47);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(19, 15, 1, 2);
+    ctx.fillRect(49, 38, 1, 2);
+  }, 8);
+
+  // Polished amethyst-indigo crystal floor slab with prism facets, glowing etched seams & corner gems
+  const crystalSlab = makePixelCanvasTexture(64, (ctx, s) => {
+    const grad = ctx.createLinearGradient(0, 0, s, s);
+    grad.addColorStop(0, '#5a3db5');
+    grad.addColorStop(0.5, '#3b2478');
+    grad.addColorStop(1, '#261452');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, s, s);
+
+    // Inner prism cut facets
+    ctx.fillStyle = 'rgba(130, 220, 255, 0.22)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(s, 0);
+    ctx.lineTo(s * 0.68, s * 0.34);
+    ctx.lineTo(s * 0.32, s * 0.34);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 92, 224, 0.2)';
+    ctx.beginPath();
+    ctx.moveTo(s, 0);
+    ctx.lineTo(s, s);
+    ctx.lineTo(s * 0.68, s * 0.66);
+    ctx.lineTo(s * 0.68, s * 0.34);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing rune/hex diamond inlay in center
+    ctx.strokeStyle = '#5ef2ff';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(32, 10);
+    ctx.lineTo(54, 32);
+    ctx.lineTo(32, 54);
+    ctx.lineTo(10, 32);
+    ctx.closePath();
+    ctx.stroke();
+
+    ctx.fillStyle = '#472a94';
+    ctx.beginPath();
+    ctx.moveTo(32, 15);
+    ctx.lineTo(49, 32);
+    ctx.lineTo(32, 49);
+    ctx.lineTo(15, 32);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#ff6be6';
+    ctx.beginPath();
+    ctx.moveTo(32, 24);
+    ctx.lineTo(40, 32);
+    ctx.lineTo(32, 40);
+    ctx.lineTo(24, 32);
+    ctx.closePath();
+    ctx.fill();
+
+    // Outer beveled crystal border
+    ctx.strokeStyle = '#7bf5ff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, s - 2, s - 2);
+    ctx.fillStyle = '#e0fbff';
+    ctx.fillRect(2, 2, 12, 2);
+    ctx.fillRect(2, 2, 2, 12);
+    ctx.fillRect(50, 50, 3, 3);
+  }, 8);
+
+  // Weathered cool olive-grey volcanic sandstone relief tablets matching PS1 Sunset Vista (photos 1 & 2)
+  const aztecRelief = makePixelCanvasTexture(64, (ctx, s) => {
+    ctx.fillStyle = '#4e544d';
+    ctx.fillRect(0, 0, s, s);
+
+    const half = s / 2;
+    for (let qy = 0; qy < 2; qy++) {
+      for (let qx = 0; qx < 2; qx++) {
+        const ox = qx * half;
+        const oy = qy * half;
+
+        ctx.fillStyle = (qx + qy) % 2 === 0 ? '#5c635b' : '#50564f';
+        ctx.fillRect(ox + 1, oy + 1, half - 2, half - 2);
+
+        ctx.strokeStyle = '#333832';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(ox + 1, oy + 1, half - 2, half - 2);
+
+        ctx.fillStyle = '#757d73';
+        ctx.fillRect(ox + 2, oy + 2, half - 4, 1);
+        ctx.fillRect(ox + 2, oy + 2, 1, half - 4);
+
+        ctx.fillStyle = '#30342f';
+        ctx.fillRect(ox + 2, oy + half - 3, half - 4, 1);
+        ctx.fillRect(ox + half - 3, oy + 2, 1, half - 4);
+
+        const cx = ox + half * 0.5;
+        const cy = oy + half * 0.5;
+
+        if (qx === 0 && qy === 0) {
+          ctx.fillStyle = '#373c36';
+          ctx.fillRect(cx - 5, cy - 9, 10, 3);
+          ctx.fillStyle = '#6c736b';
+          ctx.fillRect(cx - 4, cy - 6, 8, 5);
+          ctx.fillStyle = '#2c302b';
+          ctx.fillRect(cx - 3, cy - 5, 2, 2);
+          ctx.fillRect(cx + 1, cy - 5, 2, 2);
+          ctx.fillStyle = '#687067';
+          ctx.fillRect(cx - 8, cy - 8, 3, 5);
+          ctx.fillRect(cx - 8, cy - 4, 4, 2);
+          ctx.fillRect(cx + 5, cy - 8, 3, 5);
+          ctx.fillRect(cx + 4, cy - 4, 4, 2);
+          ctx.fillStyle = '#5c635b';
+          ctx.fillRect(cx - 4, cy - 1, 8, 5);
+          ctx.fillStyle = '#687067';
+          ctx.fillRect(cx - 7, cy + 5, 14, 3);
+        } else if (qx === 1 && qy === 0) {
+          ctx.fillStyle = '#636a61';
+          ctx.fillRect(cx - 8, cy - 8, 16, 16);
+          ctx.fillStyle = '#333832';
+          ctx.fillRect(cx - 6, cy - 4, 4, 3);
+          ctx.fillRect(cx + 2, cy - 4, 4, 3);
+          ctx.fillRect(cx - 2, cy + 0, 4, 2);
+          ctx.fillRect(cx - 6, cy + 4, 12, 4);
+          ctx.fillStyle = '#8b9187';
+          for (let t = -5; t <= 3; t += 3) {
+            ctx.fillRect(cx + t, cy + 4, 2, 2);
+          }
+        } else if (qx === 0 && qy === 1) {
+          ctx.fillStyle = '#3a3f39';
+          ctx.fillRect(cx - 9, cy - 9, 18, 18);
+          ctx.fillStyle = '#6d746b';
+          ctx.fillRect(cx - 7, cy - 7, 14, 3);
+          ctx.fillRect(cx + 4, cy - 7, 3, 14);
+          ctx.fillRect(cx - 7, cy + 4, 14, 3);
+          ctx.fillRect(cx - 7, cy - 1, 3, 8);
+          ctx.fillRect(cx - 4, cy - 1, 6, 3);
+        } else {
+          ctx.fillStyle = '#565d55';
+          ctx.fillRect(cx - 10, cy - 10, 20, 20);
+          ctx.fillStyle = '#3b403a';
+          ctx.fillRect(ox + 3, cy - 1, half - 6, 1);
+          ctx.fillRect(cx, oy + 3, 1, cy - oy - 4);
+          ctx.fillRect(cx - 4, cy, 1, half * 0.5 - 3);
+        }
+
+        ctx.fillStyle = 'rgba(72, 108, 38, 0.35)';
+        ctx.fillRect(ox + 1, oy + half - 3, 7, 2);
+      }
+    }
+
+    ctx.fillStyle = '#2d322c';
+    ctx.fillRect(half - 1, 0, 2, s);
+    ctx.fillRect(0, half - 1, s, 2);
+  }, 8);
+
+  // Classic muted terracotta/sandstone Mayan meander Greek-key frieze band (photos 1, 2, 3, 4)
+  const sunsetTrim = makePixelCanvasTexture(64, (ctx, s) => {
+    ctx.fillStyle = '#543c32';
+    ctx.fillRect(0, 0, s, s);
+    ctx.fillStyle = '#8b6852';
+    ctx.fillRect(0, 0, s, 4);
+    ctx.fillRect(0, s - 4, s, 4);
+    ctx.fillStyle = '#38241d';
+    ctx.fillRect(0, 4, s, 2);
+    ctx.fillRect(0, s - 6, s, 2);
+
+    ctx.fillStyle = '#99755b';
+    for (let x = 0; x < s; x += 16) {
+      ctx.fillRect(x + 2, 10, 12, 3);
+      ctx.fillRect(x + 11, 10, 3, 24);
+      ctx.fillRect(x + 2, 31, 12, 3);
+      ctx.fillRect(x + 2, 18, 3, 16);
+      ctx.fillRect(x + 2, 18, 7, 3);
+      ctx.fillRect(x + 6, 18, 3, 8);
+    }
+    ctx.fillStyle = '#644a3c';
+    for (let x = 0; x < s; x += 16) {
+      ctx.fillRect(x + 1, 40, 14, 18);
+      ctx.fillStyle = '#402c23';
+      ctx.fillRect(x, 40, 1, 18);
+      ctx.fillStyle = '#644a3c';
+    }
+  }, 8);
+
+  // Fiery Sunset Vista sky backdrop panorama — smooth gradient without harsh checkerboard dithering
+  const sunsetSkyCanvas = document.createElement('canvas');
+  sunsetSkyCanvas.width = 512;
+  sunsetSkyCanvas.height = 256;
+  const sCtx = sunsetSkyCanvas.getContext('2d')!;
+  const sGrad = sCtx.createLinearGradient(0, 0, 0, 256);
+  sGrad.addColorStop(0.0, '#2a0736');
+  sGrad.addColorStop(0.18, '#6e0d48');
+  sGrad.addColorStop(0.36, '#b8162c');
+  sGrad.addColorStop(0.56, '#e64212');
+  sGrad.addColorStop(0.76, '#ff8a1a');
+  sGrad.addColorStop(0.92, '#ffbe38');
+  sGrad.addColorStop(1.0, '#ff9c28');
+  sCtx.fillStyle = sGrad;
+  sCtx.fillRect(0, 0, 512, 256);
+
+  // Soft swirling sunset cloud bands
+  sCtx.fillStyle = 'rgba(255, 160, 55, 0.22)';
+  sCtx.beginPath();
+  sCtx.ellipse(120, 148, 130, 16, 0, 0, Math.PI * 2);
+  sCtx.fill();
+  sCtx.beginPath();
+  sCtx.ellipse(390, 132, 140, 18, -0.04, 0, Math.PI * 2);
+  sCtx.fill();
+  sCtx.fillStyle = 'rgba(110, 10, 55, 0.26)';
+  sCtx.beginPath();
+  sCtx.ellipse(260, 64, 175, 18, 0.03, 0, Math.PI * 2);
+  sCtx.fill();
+
+  // Warm distant hazy jungle valley foothills
+  sCtx.fillStyle = '#47181d';
+  sCtx.beginPath();
+  sCtx.moveTo(0, 256);
+  sCtx.lineTo(0, 206);
+  sCtx.quadraticCurveTo(64, 186, 130, 204);
+  sCtx.quadraticCurveTo(196, 218, 256, 188);
+  sCtx.quadraticCurveTo(324, 168, 396, 200);
+  sCtx.quadraticCurveTo(456, 218, 512, 196);
+  sCtx.lineTo(512, 256);
+  sCtx.closePath();
+  sCtx.fill();
+
+  // Iconic Cortex smoking castle silhouette centered at x=280
+  const fx = 280;
+  const fy = 82;
+  sCtx.fillStyle = '#38091b';
+  // Craggy peak base
+  sCtx.beginPath();
+  sCtx.moveTo(fx - 52, 232);
+  sCtx.lineTo(fx - 34, fy + 82);
+  sCtx.lineTo(fx - 20, fy + 44);
+  sCtx.lineTo(fx - 10, fy + 16);
+  sCtx.lineTo(fx - 4, fy - 12);
+  sCtx.lineTo(fx + 5, fy - 12);
+  sCtx.lineTo(fx + 14, fy + 22);
+  sCtx.lineTo(fx + 26, fy + 52);
+  sCtx.lineTo(fx + 48, 232);
+  sCtx.closePath();
+  sCtx.fill();
+  // Castle turrets & spiky spires
+  sCtx.fillRect(fx - 22, fy + 38, 12, 34);
+  sCtx.fillRect(fx + 12, fy + 30, 14, 42);
+  sCtx.fillRect(fx - 8, fy + 4, 16, 40);
+  sCtx.fillRect(fx - 16, fy + 22, 6, 18);
+  sCtx.fillRect(fx + 16, fy + 14, 6, 22);
+  // Soft curling smoke ring halos drifting off Cortex's castle
+  sCtx.strokeStyle = 'rgba(48, 9, 24, 0.36)';
+  sCtx.lineWidth = 7;
+  sCtx.beginPath();
+  sCtx.ellipse(fx + 6, fy + 34, 68, 16, -0.14, 0, Math.PI * 2);
+  sCtx.stroke();
+  sCtx.lineWidth = 5;
+  sCtx.beginPath();
+  sCtx.ellipse(fx - 4, fy + 12, 48, 11, 0.12, 0, Math.PI * 2);
+  sCtx.stroke();
+
+  // Drifting Cortex airship blimp silhouette high in the plum-magenta sky
+  const bx = 148;
+  const by = 52;
+  sCtx.fillStyle = '#330824';
+  sCtx.beginPath();
+  sCtx.ellipse(bx, by, 28, 11, 0, 0, Math.PI * 2);
+  sCtx.fill();
+  sCtx.fillRect(bx - 8, by + 10, 16, 5);
+  sCtx.beginPath();
+  sCtx.moveTo(bx - 26, by);
+  sCtx.lineTo(bx - 36, by - 9);
+  sCtx.lineTo(bx - 36, by + 9);
+  sCtx.closePath();
+  sCtx.fill();
+
+  const sunsetSky = new THREE.CanvasTexture(sunsetSkyCanvas);
+  sunsetSky.colorSpace = THREE.SRGBColorSpace;
+  sunsetSky.magFilter = THREE.LinearFilter;
+  sunsetSky.minFilter = THREE.LinearFilter;
+  sunsetSky.generateMipmaps = false;
+  sunsetSky.wrapS = THREE.RepeatWrapping;
+  sunsetSky.wrapT = THREE.ClampToEdgeWrapping;
+  sunsetSky.needsUpdate = true;
+
   const all = [
     sand, grass, stone, wood, creamPlank, darkWood, icePlank, brokenPlank, rope, dangerSign, obsidian, gold, bark, frond, totem, waterfall, riverWater, shoreFoam, mudBank, lilypad, ruinBridge,
     steel, carpet, rustedWall, slime, cushion, brioFloor,
     toxicBarrel, toxicWall, persianRug, pinstripePortrait, pinstripeSuit,
     crateWood, crateWumpa, crateBounce, crateTnt, crateTnt3, crateTnt2, crateTnt1, crateNitro,
     crateCheckpoint, crateLife, crateMask, crateHidden, crateIron, crateSwitch,
-    pitFade, pitStoneWall, pitPillarTop, pitPillarSide, dirtCliff, grassSkirt, fernLeaf, magentaPlant, stoneWheel, contactShadow, skeletonSilhouette,
+    crateTime1, crateTime2, crateTime3,
+    pitFade, pitStoneWall, pitPillarTop, pitPillarSide, dirtCliff, grassSkirt, fernLeaf, magentaPlant, stoneWheel,
+    snow, glacierWall, marble, skyBrick, crystalRock, crystalSlab, aztecRelief, sunsetSky, sunsetTrim,
+    contactShadow, skeletonSilhouette,
   ];
 
   return {
@@ -1556,6 +2204,9 @@ export function createPs1Textures(): Ps1TextureSet {
     crateHidden,
     crateIron,
     crateSwitch,
+    crateTime1,
+    crateTime2,
+    crateTime3,
     pitFade,
     pitStoneWall,
     pitPillarTop,
@@ -1565,6 +2216,15 @@ export function createPs1Textures(): Ps1TextureSet {
     fernLeaf,
     magentaPlant,
     stoneWheel,
+    snow,
+    glacierWall,
+    marble,
+    skyBrick,
+    crystalRock,
+    crystalSlab,
+    aztecRelief,
+    sunsetSky,
+    sunsetTrim,
     contactShadow,
     skeletonSilhouette,
     dispose: () => {

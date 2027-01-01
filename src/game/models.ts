@@ -6,6 +6,148 @@ import type { Ps1TextureSet } from './textures';
 import type { BonusTokenKind, BossKind, CrateKind, EnemyKind, HazardKind, PropDef } from './types';
 
 let cachedWumpaSpriteTex: THREE.CanvasTexture | null = null;
+let cachedBrazierTopTex: THREE.CanvasTexture | null = null;
+let cachedFireSpriteFrames: THREE.CanvasTexture[] | null = null;
+
+/**
+ * Generates the shallow olive-gold scorched octagonal brazier dish interior texture
+ * matching Crash 1 Sunset Vista reference photos (dark bronze rim -> ochre/olive glow -> soot center pit).
+ */
+export function getPs1BrazierTopTexture(): THREE.CanvasTexture {
+  if (cachedBrazierTopTex) return cachedBrazierTopTex;
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const cx = size * 0.5;
+    const cy = size * 0.5;
+    const grad = ctx.createRadialGradient(cx, cy, 1.5, cx, cy, size * 0.52);
+    grad.addColorStop(0.0, '#170d04');
+    grad.addColorStop(0.16, '#2b1906');
+    grad.addColorStop(0.28, '#5a430c');
+    grad.addColorStop(0.52, '#a8941e');
+    grad.addColorStop(0.72, '#bda824');
+    grad.addColorStop(0.84, '#6e5415');
+    grad.addColorStop(0.95, '#3d220a');
+    grad.addColorStop(1.0, '#2a1606');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    // Subtle crisp PS1 mottled soot/ash variation across the olive dish
+    for (let y = 0; y < size; y += 2) {
+      for (let x = 0; x < size; x += 2) {
+        const dx = (x + 1 - cx) / (size * 0.5);
+        const dy = (y + 1 - cy) / (size * 0.5);
+        const r = Math.hypot(dx, dy);
+        if (r > 0.14 && r < 0.86) {
+          const n = Math.sin(x * 0.45 + y * 0.72) * Math.cos(x * 0.61 - y * 0.37);
+          if (n > 0.48) {
+            ctx.fillStyle = 'rgba(235, 220, 75, 0.16)';
+            ctx.fillRect(x, y, 2, 2);
+          } else if (n < -0.52) {
+            ctx.fillStyle = 'rgba(26, 16, 4, 0.22)';
+            ctx.fillRect(x, y, 2, 2);
+          }
+        }
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  cachedBrazierTopTex = tex;
+  return tex;
+}
+
+/**
+ * Generates 6 crisp, narrow, tall animated 2D PS1 pixel-art flame sprite frames
+ * (white-yellow hot core -> bright yellow -> orange -> crimson jagged licking tips)
+ * closely matching the iconic Sunset Vista brazier flames.
+ */
+function getPs1FireSpriteFrames(): THREE.CanvasTexture[] {
+  if (cachedFireSpriteFrames) return cachedFireSpriteFrames;
+  const W = 24;
+  const H = 40;
+  const frameCount = 6;
+  const frames: THREE.CanvasTexture[] = [];
+
+  for (let f = 0; f < frameCount; f++) {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, W, H);
+      const phase = (f / frameCount) * Math.PI * 2;
+
+      for (let y = 0; y < H; y++) {
+        // v = 0 at flame base (bottom), v = 1 at top tip
+        const v = 1 - y / (H - 1);
+        for (let x = 0; x < W; x++) {
+          const u = (x - (W - 1) * 0.5) / ((W - 1) * 0.5); // -1..1
+
+          // Two bold asymmetric flickering tongues (tall slender left tongue + slightly shorter right tongue)
+          const swayL = Math.sin(v * 5.2 - phase) * 0.13 + Math.cos(v * 8.4 + phase * 2) * 0.04;
+          const swayR = Math.sin(v * 5.8 - phase + 1.8) * 0.11 + Math.sin(v * 10.2 - phase) * 0.03;
+          const cL = -0.24 + swayL * (0.2 + v * 0.9);
+          const cR = 0.28 + swayR * (0.2 + v * 0.9);
+
+          const wL = (1 - Math.pow(Math.max(0, v), 0.95)) * 0.62 + (v < 0.18 ? 0.08 : 0);
+          const wR = (1 - Math.pow(Math.max(0, v / 0.88), 0.92)) * 0.5 + (v < 0.14 ? 0.06 : 0);
+
+          const hL = 1 - Math.abs(u - cL) / Math.max(0.001, wL);
+          const hR = v <= 0.88 ? 1 - Math.abs(u - cR) / Math.max(0.001, wR) : 0;
+
+          // Strong uniting base mass so the flame sits firmly in the olive-gold brazier pit
+          const baseBridge = v < 0.48 ? (1 - Math.abs(u) / Math.max(0.001, 0.78 * (1 - v * 1.15))) * 1.0 : 0;
+
+          // Crisp vertical PS1 pixel-licking edges (tighter, less speckled noise)
+          const jag =
+            Math.sin(y * 0.92 + x * 0.65 - phase * 2.0) * 0.14 +
+            Math.cos(y * 1.45 - x * 0.9 + phase) * 0.08;
+
+          const heat = Math.max(hL, hR, baseBridge) + jag * (0.18 + v * 0.65) - v * 0.14;
+
+          // Small crisp bright ember sparks resting right on the brazier base rim
+          const baseSpark = v < 0.09 && Math.abs(u) < 0.74 && Math.sin(x * 2.3 + f * 1.7 + y) > 0.42;
+
+          if (heat > 0.14 || baseSpark) {
+            // Color ramp matching Crash 1 Sunset Vista reference: white-yellow core -> bright yellow -> fiery orange -> crimson-red tips
+            if (heat > 0.62 && v < 0.62) {
+              ctx.fillStyle = '#fffb9c';
+            } else if (heat > 0.42 && v < 0.76) {
+              ctx.fillStyle = '#ffe51e';
+            } else if (heat > 0.27 && v < 0.88) {
+              ctx.fillStyle = '#ff7e0e';
+            } else if (heat > 0.18 || baseSpark) {
+              ctx.fillStyle = v > 0.35 ? '#ec2616' : '#ff5508';
+            } else {
+              ctx.fillStyle = '#c41814';
+            }
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.needsUpdate = true;
+    frames.push(tex);
+  }
+
+  cachedFireSpriteFrames = frames;
+  return frames;
+}
 
 function drawFallbackWumpaCanvas(ctx: CanvasRenderingContext2D, size: number): void {
   const px = size / 16;
@@ -99,7 +241,7 @@ export function getWumpaSpriteTexture(): THREE.CanvasTexture {
       dstCtx.drawImage(tmpCanvas, bounds.x, bounds.y, bounds.w, bounds.h, ox, oy, bounds.w, bounds.h);
       tex.needsUpdate = true;
     };
-    img.src = '/assets/aistudio/image_9e4aa530.png';
+    img.src = './assets/aistudio/image_9e4aa530.png';
   }
 
   return tex;
@@ -344,6 +486,7 @@ export interface BandicootRig {
   charredStarL: THREE.Mesh;
   charredStarR: THREE.Mesh;
   charredStandingBody: THREE.Group;
+  charredRealEyes: THREE.Group;
   skeletonGroup: THREE.Group;
   skeletonSprite: THREE.Sprite | null;
   electricShockFx: THREE.Group;
@@ -1084,6 +1227,35 @@ export function createBandicootModel(skeletonSilhouetteTex?: THREE.Texture): Ban
   }
   root.add(charredStandingBody);
 
+  // Normal white/black cartoon eyes overlay positioned over Crash's real charred-black head during Burn death
+  const charredRealEyes = new THREE.Group();
+  charredRealEyes.name = 'charredRealEyes';
+  charredRealEyes.visible = false;
+  charredRealEyes.position.set(0, 1.76, 0.25);
+  charredRealEyes.scale.setScalar(0.76);
+  const brightEyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const pupilBlkMat = new THREE.MeshBasicMaterial({ color: 0x090b10 });
+  const charredIrisGreenMat = new THREE.MeshBasicMaterial({ color: 0x2ec94f });
+  for (const s of [-1, 1] as const) {
+    const ew = new THREE.Group();
+    ew.name = s < 0 ? 'charredRealEyeL' : 'charredRealEyeR';
+    ew.position.set(s * 0.11, 0, 0);
+    const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.112, 10, 8), brightEyeMat);
+    sclera.scale.set(0.86, 1.15, 0.4);
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.054, 8, 6), charredIrisGreenMat);
+    iris.position.set(s * -0.015, -0.005, 0.036);
+    iris.scale.set(0.9, 1.05, 0.35);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), pupilBlkMat);
+    pupil.name = s < 0 ? 'charredRealPupilL' : 'charredRealPupilR';
+    pupil.position.set(s * -0.015, -0.005, 0.052);
+    pupil.scale.set(0.88, 1.08, 0.35);
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 4), brightEyeMat);
+    glint.position.set(s * -0.015 + 0.016, 0.024, 0.064);
+    ew.add(sclera, iris, pupil, glint);
+    charredRealEyes.add(ew);
+  }
+  root.add(charredRealEyes);
+
   // Cartoon X-Ray Skeleton Crash (Electrocution Flash!)
   const skeletonGroup = new THREE.Group();
   skeletonGroup.visible = false;
@@ -1517,6 +1689,7 @@ export function createBandicootModel(skeletonSilhouetteTex?: THREE.Texture): Ban
     charredStarL,
     charredStarR,
     charredStandingBody,
+    charredRealEyes,
     skeletonGroup,
     skeletonSprite,
     electricShockFx,
@@ -1688,83 +1861,216 @@ export function createExtraLifeTokenModel(): THREE.Group {
   return g;
 }
 
+const BONUS_TOKEN_ASSET_PATHS: Record<BonusTokenKind, string> = {
+  tawna: '/assets/aistudio/image_2607a8e3.png',
+  brio: '/assets/aistudio/image_9ab3f3fe.png',
+  cortex: '/assets/aistudio/image_e69b1c6a.png',
+};
+
+const cachedBonusTokenTextures: Partial<Record<BonusTokenKind, THREE.CanvasTexture>> = {};
+
+function floodFillRemoveBackdrop(
+  data: Uint8ClampedArray,
+  w: number,
+  h: number,
+  mode: 'color-bg' | 'outside-outline',
+): void {
+  const visited = new Uint8Array(w * h);
+  const queue = new Int32Array(w * h);
+  let head = 0;
+  let tail = 0;
+
+  const br0 = data[0];
+  const bg0 = data[1];
+  const bb0 = data[2];
+
+  const isBgPixel = (idx: number): boolean => {
+    const p = idx * 4;
+    const r = data[p];
+    const g = data[p + 1];
+    const b = data[p + 2];
+    const a = data[p + 3];
+    if (a < 24) return true;
+    const lum = r * 0.299 + g * 0.587 + b * 0.114;
+    if (mode === 'color-bg') {
+      // Tawna's solid dark-teal border bg (#004474): stop cleanly at black pixel outline & sprite face
+      const dr = Math.abs(r - br0);
+      const dg = Math.abs(g - bg0);
+      const db = Math.abs(b - bb0);
+      return dr + dg + db < 78;
+    }
+    // Cortex sprite sits on sunset/dark temple backdrop wrapped by a thick pure-black outline
+    return lum > 28;
+  };
+
+  const pushIfValid = (x: number, y: number) => {
+    if (x < 0 || x >= w || y < 0 || y >= h) return;
+    const idx = y * w + x;
+    if (visited[idx]) return;
+    if (!isBgPixel(idx)) return;
+    visited[idx] = 1;
+    queue[tail++] = idx;
+  };
+
+  for (let x = 0; x < w; x++) {
+    pushIfValid(x, 0);
+    pushIfValid(x, h - 1);
+  }
+  for (let y = 1; y < h - 1; y++) {
+    pushIfValid(0, y);
+    pushIfValid(w - 1, y);
+  }
+
+  while (head < tail) {
+    const idx = queue[head++];
+    data[idx * 4 + 3] = 0;
+    const x = idx % w;
+    const y = (idx - x) / w;
+    pushIfValid(x - 1, y);
+    pushIfValid(x + 1, y);
+    pushIfValid(x, y - 1);
+    pushIfValid(x, y + 1);
+  }
+}
+
+function drawFallbackBonusToken(ctx: CanvasRenderingContext2D, kind: BonusTokenKind, size: number): void {
+  ctx.clearRect(0, 0, size, size);
+  const cx = size * 0.5;
+  const cy = size * 0.5;
+  const rim = kind === 'tawna' ? '#ff69b4' : kind === 'brio' ? '#4be374' : '#ffe242';
+  ctx.fillStyle = '#110802';
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.42, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = rim;
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.36, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffe873';
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.25, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+export function getBonusTokenTexture(kind: BonusTokenKind): THREE.CanvasTexture {
+  const existing = cachedBonusTokenTextures[kind];
+  if (existing) return existing;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.imageSmoothingEnabled = false;
+    drawFallbackBonusToken(ctx, kind, 64);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  cachedBonusTokenTextures[kind] = tex;
+
+  if (typeof Image !== 'undefined') {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      if (w <= 0 || h <= 0) return;
+
+      const tmp = document.createElement('canvas');
+      tmp.width = w;
+      tmp.height = h;
+      const tmpCtx = tmp.getContext('2d');
+      if (!tmpCtx) return;
+      tmpCtx.imageSmoothingEnabled = false;
+      tmpCtx.clearRect(0, 0, w, h);
+      tmpCtx.drawImage(img, 0, 0, w, h);
+
+      const imageData = tmpCtx.getImageData(0, 0, w, h);
+      if (kind === 'tawna') {
+        floodFillRemoveBackdrop(imageData.data, w, h, 'color-bg');
+      } else if (kind === 'cortex') {
+        floodFillRemoveBackdrop(imageData.data, w, h, 'outside-outline');
+      }
+      tmpCtx.putImageData(imageData, 0, 0);
+
+      const bounds = computeOpaqueBounds(imageData.data, w, h, 24);
+      const pad = 4;
+      const sq = Math.max(bounds.w, bounds.h) + pad * 2;
+      canvas.width = sq;
+      canvas.height = sq;
+      const dstCtx = canvas.getContext('2d');
+      if (!dstCtx) return;
+      dstCtx.imageSmoothingEnabled = false;
+      dstCtx.clearRect(0, 0, sq, sq);
+      const ox = Math.floor((sq - bounds.w) / 2);
+      const oy = Math.floor((sq - bounds.h) / 2);
+      dstCtx.drawImage(tmp, bounds.x, bounds.y, bounds.w, bounds.h, ox, oy, bounds.w, bounds.h);
+      tex.needsUpdate = true;
+    };
+    img.src = BONUS_TOKEN_ASSET_PATHS[kind];
+  }
+
+  return tex;
+}
+
+let cachedTokenGlowTex: THREE.CanvasTexture | null = null;
+function getBonusTokenGlowTexture(): THREE.CanvasTexture {
+  if (cachedTokenGlowTex) return cachedTokenGlowTex;
+  const size = 64;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  if (ctx) {
+    const cx = size / 2;
+    const g = ctx.createRadialGradient(cx, cx, 4, cx, cx, cx);
+    g.addColorStop(0, 'rgba(255, 246, 150, 0.92)');
+    g.addColorStop(0.42, 'rgba(255, 200, 50, 0.46)');
+    g.addColorStop(1, 'rgba(255, 160, 0, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  cachedTokenGlowTex = tex;
+  return tex;
+}
+
 export function createBonusTokenModel(kind: BonusTokenKind): THREE.Group {
   const g = new THREE.Group();
-  const rimHex = kind === 'tawna' ? 0xff4da6 : kind === 'brio' ? 0x4ade80 : 0xa855f7;
-  const goldMat = createPs1Material({
-    color: 0xffd60a,
-    emissive: 0x854d0e,
-    emissiveIntensity: 0.42,
-    roughness: 0.25,
-    metalness: 0.65,
+  const auraHex = kind === 'tawna' ? 0xff70b8 : kind === 'brio' ? 0x6bff8a : 0xffe44d;
+
+  // Soft golden-tinted twinkle aura behind the pixel-art character head token
+  const auraMat = new THREE.SpriteMaterial({
+    map: getBonusTokenGlowTexture(),
+    color: auraHex,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
   });
-  const rimMat = createPs1Material({
-    color: rimHex,
-    emissive: rimHex,
-    emissiveIntensity: 0.45,
-    roughness: 0.3,
-    metalness: 0.4,
+  const aura = new THREE.Sprite(auraMat);
+  aura.name = 'tokenAura';
+  aura.scale.set(1.95, 1.95, 1);
+  g.add(aura);
+
+  // Crisp PS1 2D billboard sprite displaying the authentic character token head
+  const spMat = new THREE.SpriteMaterial({
+    map: getBonusTokenTexture(kind),
+    transparent: true,
+    alphaTest: 0.12,
+    depthWrite: true,
   });
-
-  const disc = new THREE.Mesh(toFacetedTriangles(new THREE.CylinderGeometry(0.56, 0.56, 0.14, 12)), goldMat);
-  disc.rotation.x = Math.PI / 2;
-  disc.castShadow = true;
-  const ring = new THREE.Mesh(toFacetedTriangles(new THREE.TorusGeometry(0.58, 0.08, 6, 14)), rimMat);
-  g.add(disc, ring);
-
-  // Character relief sculpt on BOTH faces (+Z and -Z) so rotating coin always reads clearly!
-  for (const side of [-1, 1] as const) {
-    const face = new THREE.Group();
-    face.position.z = side * 0.09;
-    if (side === -1) face.rotation.y = Math.PI;
-
-    if (kind === 'tawna') {
-      const hairMat = createPs1Material({ color: 0xfef08a, emissive: 0xca8a04, emissiveIntensity: 0.25 });
-      const skinMat = createPs1Material({ color: 0xfdba74, roughness: 0.5 });
-      const lipMat = createPs1Material({ color: 0xf43f5e, emissive: 0xbe123c, emissiveIntensity: 0.25 });
-      const head = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.32, 0.34, 0.08)), skinMat);
-      head.position.y = -0.02;
-      const hair = new THREE.Mesh(toFacetedTriangles(new THREE.ConeGeometry(0.30, 0.48, 5)), hairMat);
-      hair.position.set(0.03, 0.18, -0.02);
-      hair.rotation.z = -0.25;
-      const bow = new THREE.Mesh(toFacetedTriangles(new THREE.OctahedronGeometry(0.11, 0)), lipMat);
-      bow.position.set(-0.14, 0.22, 0.05);
-      face.add(hair, head, bow);
-    } else if (kind === 'brio') {
-      const skinMat = createPs1Material({ color: 0xd9f99d, roughness: 0.5 });
-      const boltMat = createPs1Material({ color: 0x94a3b8, metalness: 0.7, roughness: 0.3 });
-      const browMat = createPs1Material({ color: 0x3f2310, roughness: 0.7 });
-      const dome = new THREE.Mesh(toFacetedTriangles(new THREE.CylinderGeometry(0.16, 0.20, 0.46, 6)), skinMat);
-      dome.position.y = 0.03;
-      const beard = new THREE.Mesh(toFacetedTriangles(new THREE.ConeGeometry(0.18, 0.24, 4)), browMat);
-      beard.rotation.x = Math.PI;
-      beard.position.set(0, -0.22, 0.03);
-      for (const bx of [-0.21, 0.21] as const) {
-        const bolt = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.11, 0.06, 0.06)), boltMat);
-        bolt.position.set(bx, 0.12, 0.02);
-        face.add(bolt);
-      }
-      face.add(dome, beard);
-    } else {
-      const skinMat = createPs1Material({ color: 0xfacc15, emissive: 0x713f12, emissiveIntensity: 0.25 });
-      const hairMat = createPs1Material({ color: 0x1e1b4b, roughness: 0.65 });
-      const nBadgeMat = createPs1Material({ color: 0x111827, roughness: 0.4 });
-      const head = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.36, 0.44, 0.09)), skinMat);
-      head.position.y = 0.02;
-      const nLeft = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.05, 0.20, 0.05)), nBadgeMat);
-      nLeft.position.set(-0.07, 0.12, 0.06);
-      const nDiag = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.05, 0.22, 0.05)), nBadgeMat);
-      nDiag.position.set(0, 0.12, 0.06);
-      nDiag.rotation.z = 0.52;
-      const nRight = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.05, 0.20, 0.05)), nBadgeMat);
-      nRight.position.set(0.07, 0.12, 0.06);
-      const beard = new THREE.Mesh(toFacetedTriangles(new THREE.ConeGeometry(0.14, 0.20, 4)), hairMat);
-      beard.rotation.x = Math.PI;
-      beard.position.set(0, -0.24, 0.04);
-      face.add(head, nLeft, nDiag, nRight, beard);
-    }
-    g.add(face);
-  }
+  const sprite = new THREE.Sprite(spMat);
+  sprite.name = 'tokenSprite';
+  sprite.scale.set(kind === 'brio' ? 1.48 : 1.62, kind === 'brio' ? 1.62 : 1.48, 1);
+  g.add(sprite);
 
   return g;
 }
@@ -1787,6 +2093,9 @@ export function createCrateModel(
     hidden: textures.crateHidden,
     iron: textures.crateIron,
     switch: textures.crateSwitch,
+    time1: textures.crateTime1,
+    time2: textures.crateTime2,
+    time3: textures.crateTime3,
   };
 
   const emissive =
@@ -1798,14 +2107,21 @@ export function createCrateModel(
           ? 0x3c1361
           : kind === 'switch'
             ? 0x1a4010
-            : 0x000000;
+            : kind === 'time1' || kind === 'time2' || kind === 'time3'
+              ? 0x5c3c00
+              : 0x000000;
 
   const coreMat = createPs1Material({
     map: mapByKind[kind],
     roughness: kind === 'iron' ? 0.35 : 0.72,
     metalness: kind === 'iron' ? 0.65 : 0.05,
     emissive,
-    emissiveIntensity: kind === 'hidden' || kind === 'nitro' || kind === 'switch' ? 0.65 : 0.4,
+    emissiveIntensity:
+      kind === 'hidden' || kind === 'nitro' || kind === 'switch'
+        ? 0.65
+        : kind === 'time1' || kind === 'time2' || kind === 'time3'
+          ? 0.5
+          : 0.4,
   });
 
   const core = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(1.06, 1.06, 1.06)), coreMat);
@@ -1826,7 +2142,9 @@ export function createCrateModel(
             ? 0x3d464d
             : kind === 'switch'
               ? 0xaee83b
-              : 0x6b3a12;
+              : kind === 'time1' || kind === 'time2' || kind === 'time3'
+                ? 0xb8760b
+                : 0x6b3a12;
   const railMat = createPs1Material({
     color: railColor,
     roughness: kind === 'iron' ? 0.35 : 0.62,
@@ -1835,8 +2153,10 @@ export function createCrateModel(
   const railGeo = toFacetedTriangles(new THREE.BoxGeometry(1.12, 0.10, 1.12));
 
   const topRail = new THREE.Mesh(railGeo, railMat);
+  topRail.name = 'crateRail';
   topRail.position.y = 1.04;
   const botRail = new THREE.Mesh(railGeo, railMat);
+  botRail.name = 'crateRail';
   botRail.position.y = 0.05;
   g.add(topRail, botRail);
 
@@ -1854,6 +2174,82 @@ export function createCrateModel(
     gem.position.y = 1.38;
     gem.name = 'floatingGem';
     g.add(gem);
+  }
+
+  return g;
+}
+
+export function createStopwatchModel(): THREE.Group {
+  const g = new THREE.Group();
+  const goldMat = createPs1Material({
+    color: 0xffd23f,
+    emissive: 0x995800,
+    emissiveIntensity: 0.62,
+    roughness: 0.28,
+    metalness: 0.65,
+  });
+  const faceMat = createPs1Material({
+    color: 0xfff8e1,
+    emissive: 0x453b1c,
+    emissiveIntensity: 0.32,
+    roughness: 0.5,
+  });
+  const handMat = createPs1Material({
+    color: 0xe62920,
+    emissive: 0x700a06,
+    emissiveIntensity: 0.55,
+    roughness: 0.45,
+  });
+  const darkMat = createPs1Material({ color: 0x24170a, roughness: 0.6 });
+
+  // Outer pocket watch casing
+  const body = new THREE.Mesh(
+    toFacetedTriangles(new THREE.CylinderGeometry(0.56, 0.56, 0.26, 12)),
+    goldMat,
+  );
+  body.rotation.x = Math.PI / 2;
+  body.castShadow = true;
+  g.add(body);
+
+  // Front & back cream clock dials
+  for (const sz of [-1, 1] as const) {
+    const dial = new THREE.Mesh(
+      toFacetedTriangles(new THREE.CylinderGeometry(0.43, 0.43, 0.04, 10)),
+      faceMat,
+    );
+    dial.rotation.x = Math.PI / 2;
+    dial.position.z = sz * 0.13;
+    g.add(dial);
+
+    // 4 Cardinal clock tick studs
+    for (let ti = 0; ti < 4; ti++) {
+      const ang = (ti / 4) * Math.PI * 2;
+      const tick = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.04), darkMat);
+      tick.position.set(Math.cos(ang) * 0.31, Math.sin(ang) * 0.31, sz * 0.155);
+      g.add(tick);
+    }
+
+    const pivot = new THREE.Group();
+    pivot.name = sz > 0 ? 'stopwatchHandFront' : 'stopwatchHandBack';
+    pivot.position.z = sz * 0.165;
+    const sweep = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.30, 0.04), handMat);
+    sweep.position.y = 0.12;
+    pivot.add(sweep);
+    g.add(pivot);
+  }
+
+  // Top winder stem + ring + twin alarm plunger buttons
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.22, 6), goldMat);
+  stem.position.y = 0.64;
+  const crown = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.055, 6, 10), goldMat);
+  crown.position.y = 0.84;
+  g.add(stem, crown);
+
+  for (const sx of [-1, 1] as const) {
+    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.18, 6), goldMat);
+    btn.position.set(sx * 0.42, 0.48, 0);
+    btn.rotation.z = -sx * 0.68;
+    g.add(btn);
   }
 
   return g;
@@ -2546,6 +2942,245 @@ export function createEnemyModel(
     return g;
   }
 
+  if (kind === 'yeti') {
+    const furMat = createPs1Material({ map: textures?.snow, color: 0xf4fbff, roughness: 0.78 });
+    const iceMat = createPs1Material({ map: textures?.glacierWall, color: 0x72ebff, emissive: 0x1680b8, emissiveIntensity: 0.4, roughness: 0.28 });
+    const faceMat = createPs1Material({ color: 0x2c4b69, roughness: 0.75 });
+    const eyeMat = createPs1Material({ color: 0x7ff5ff, emissive: 0x38d8ff, emissiveIntensity: 1.0, roughness: 0.2 });
+
+    const body = new THREE.Group();
+    body.name = 'yetiBody';
+    const torso = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(1.18, 1.08, 0.86)), furMat);
+    torso.position.y = 1.05;
+    torso.castShadow = true;
+    body.add(torso);
+
+    const chest = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.82, 0.62, 0.28)), iceMat);
+    chest.position.set(0, 1.02, 0.36);
+    body.add(chest);
+
+    const head = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.76, 0.62, 0.68)), furMat);
+    head.position.set(0, 1.78, 0.14);
+    head.castShadow = true;
+    body.add(head);
+
+    const face = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.56, 0.36, 0.16)), faceMat);
+    face.position.set(0, 1.76, 0.44);
+    body.add(face);
+
+    for (const s of [-1, 1] as const) {
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.08), eyeMat);
+      eye.position.set(s * 0.16, 1.82, 0.51);
+      const horn = new THREE.Mesh(toFacetedTriangles(new THREE.ConeGeometry(0.12, 0.44, 4)), iceMat);
+      horn.position.set(s * 0.42, 2.02, 0.1);
+      horn.rotation.z = s * -0.65;
+      const spike = new THREE.Mesh(toFacetedTriangles(new THREE.ConeGeometry(0.18, 0.48, 4)), iceMat);
+      spike.position.set(s * 0.62, 1.62, 0.0);
+      spike.rotation.z = s * -0.45;
+      const arm = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.38, 0.92, 0.38)), furMat);
+      arm.position.set(s * 0.78, 0.95, 0.14);
+      arm.name = s < 0 ? 'armL' : 'armR';
+      const fist = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.46, 0.42, 0.46)), iceMat);
+      fist.position.set(0, -0.42, 0.08);
+      arm.add(fist);
+      const leg = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.4, 0.52, 0.44)), furMat);
+      leg.position.set(s * 0.34, 0.28, 0);
+      body.add(eye, horn, spike, arm, leg);
+    }
+
+    const shockRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.0, 0.13, 4, 12),
+      createPs1Material({ color: 0x7ef5ff, emissive: 0x22c8ff, emissiveIntensity: 0.95, roughness: 0.2, transparent: true, opacity: 0.9 }),
+    );
+    shockRing.rotation.x = Math.PI / 2;
+    shockRing.position.y = 0.16;
+    shockRing.name = 'shockRing';
+    shockRing.visible = false;
+    g.add(body, shockRing);
+    return g;
+  }
+
+  if (kind === 'frostPenguin') {
+    const suitMat = createPs1Material({ color: 0x16315e, roughness: 0.42 });
+    const bellyMat = createPs1Material({ map: textures?.snow, color: 0xffffff, roughness: 0.62 });
+    const beakMat = createPs1Material({ color: 0xff8a1f, roughness: 0.5 });
+    const crestMat = createPs1Material({ color: 0x6ceeff, emissive: 0x1c84a8, emissiveIntensity: 0.45, roughness: 0.3 });
+
+    const body = new THREE.Group();
+    body.name = 'penguinBody';
+    const torso = new THREE.Mesh(toFacetedTriangles(new THREE.CylinderGeometry(0.36, 0.48, 1.02, 7)), suitMat);
+    torso.position.y = 0.62;
+    torso.castShadow = true;
+    const belly = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.56, 0.72, 0.28)), bellyMat);
+    belly.position.set(0, 0.56, 0.29);
+    const head = new THREE.Mesh(toFacetedTriangles(new THREE.SphereGeometry(0.34, 7, 5)), suitMat);
+    head.position.set(0, 1.18, 0.04);
+    const beak = new THREE.Mesh(toFacetedTriangles(new THREE.ConeGeometry(0.14, 0.38, 4)), beakMat);
+    beak.position.set(0, 1.12, 0.44);
+    beak.rotation.x = Math.PI / 2;
+    const crest = new THREE.Mesh(toFacetedTriangles(new THREE.ConeGeometry(0.14, 0.36, 4)), crestMat);
+    crest.position.set(0, 1.54, -0.02);
+    body.add(torso, belly, head, beak, crest);
+
+    const eyeMat = createPs1Material({ color: 0xffffff, roughness: 0.3 });
+    for (const s of [-1, 1] as const) {
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.08), eyeMat);
+      eye.position.set(s * 0.15, 1.24, 0.31);
+      const flipper = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.16, 0.52, 0.26)), suitMat);
+      flipper.position.set(s * 0.46, 0.68, 0);
+      flipper.rotation.z = s * -0.32;
+      const foot = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.24, 0.14, 0.36)), beakMat);
+      foot.position.set(s * 0.2, 0.08, 0.12);
+      body.add(eye, flipper, foot);
+    }
+
+    g.add(body);
+    return g;
+  }
+
+  if (kind === 'cloudKnight') {
+    const marbleMat = createPs1Material({ map: textures?.marble, color: 0xfff8eb, roughness: 0.45 });
+    const goldMat = createPs1Material({ map: textures?.gold, color: 0xffd052, emissive: 0x8a5808, emissiveIntensity: 0.35, roughness: 0.32 });
+    const visorMat = createPs1Material({ color: 0xfff2a6, emissive: 0xffaa00, emissiveIntensity: 0.85, roughness: 0.2 });
+
+    const body = new THREE.Group();
+    body.name = 'knightBody';
+    const torso = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.84, 0.96, 0.56)), marbleMat);
+    torso.position.y = 1.08;
+    torso.castShadow = true;
+    const helm = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.54, 0.54, 0.54)), goldMat);
+    helm.position.set(0, 1.82, 0);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.12), visorMat);
+    visor.position.set(0, 1.82, 0.26);
+    const plume = new THREE.Mesh(toFacetedTriangles(new THREE.ConeGeometry(0.18, 0.52, 4)), visorMat);
+    plume.position.set(0, 2.22, -0.04);
+    body.add(torso, helm, visor, plume);
+
+    for (const s of [-1, 1] as const) {
+      const wing = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.95, 0.36, 0.08)), marbleMat);
+      wing.position.set(s * 0.84, 1.38, -0.24);
+      wing.name = s < 0 ? 'leftWing' : 'rightWing';
+      const pauldron = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.38, 0.32, 0.42)), goldMat);
+      pauldron.position.set(s * 0.58, 1.46, 0);
+      body.add(wing, pauldron);
+    }
+
+    const shield = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.82, 1.02, 0.16)), goldMat);
+    shield.position.set(0.36, 1.12, 0.46);
+    shield.name = 'knightShield';
+    const lance = new THREE.Mesh(toFacetedTriangles(new THREE.ConeGeometry(0.1, 1.55, 5)), goldMat);
+    lance.position.set(-0.62, 1.15, 0.52);
+    lance.rotation.x = Math.PI / 2;
+    body.add(shield, lance);
+
+    g.add(body);
+    return g;
+  }
+
+  if (kind === 'windSprite') {
+    const airMat = createPs1Material({ color: 0xfff8eb, emissive: 0xd9a86c, emissiveIntensity: 0.42, roughness: 0.35, transparent: true, opacity: 0.92 });
+    const goldMat = createPs1Material({ map: textures?.gold, color: 0xffd566, emissive: 0x9c6508, emissiveIntensity: 0.5, roughness: 0.3 });
+
+    const vortex = new THREE.Group();
+    vortex.name = 'vortexSpin';
+    const tier1 = new THREE.Mesh(toFacetedTriangles(new THREE.ConeGeometry(0.68, 0.72, 7)), airMat);
+    tier1.rotation.x = Math.PI;
+    tier1.position.y = 0.78;
+    const tier2 = new THREE.Mesh(toFacetedTriangles(new THREE.TorusGeometry(0.56, 0.14, 5, 10)), goldMat);
+    tier2.rotation.x = Math.PI / 2;
+    tier2.position.y = 1.12;
+    const tier3 = new THREE.Mesh(toFacetedTriangles(new THREE.OctahedronGeometry(0.42, 0)), airMat);
+    tier3.position.y = 1.52;
+    const crown = new THREE.Mesh(toFacetedTriangles(new THREE.TorusGeometry(0.46, 0.08, 4, 8)), goldMat);
+    crown.rotation.x = Math.PI / 2;
+    crown.position.y = 1.88;
+    vortex.add(tier1, tier2, tier3, crown);
+
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const blade = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.48, 0.14, 0.12)), goldMat);
+      blade.position.set(Math.cos(a) * 0.92, 1.18, Math.sin(a) * 0.92);
+      blade.rotation.y = -a;
+      vortex.add(blade);
+    }
+
+    const shockRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.0, 0.14, 4, 12),
+      createPs1Material({ color: 0xffe48f, emissive: 0xffb326, emissiveIntensity: 0.9, roughness: 0.25, transparent: true, opacity: 0.88 }),
+    );
+    shockRing.rotation.x = Math.PI / 2;
+    shockRing.position.y = 0.85;
+    shockRing.name = 'shockRing';
+    shockRing.visible = false;
+    g.add(vortex, shockRing);
+    return g;
+  }
+
+  if (kind === 'crystalGolem') {
+    const rockMat = createPs1Material({ map: textures?.crystalRock, color: 0xbda3ff, roughness: 0.72 });
+    const coreMat = createPs1Material({ color: 0x52f2ff, emissive: 0x18b4e8, emissiveIntensity: 0.95, roughness: 0.2 });
+    const gemMat = createPs1Material({ color: 0xff52dc, emissive: 0xa61692, emissiveIntensity: 0.78, roughness: 0.25 });
+
+    const body = new THREE.Group();
+    body.name = 'golemBody';
+    const torso = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(1.12, 1.14, 0.78)), rockMat);
+    torso.position.y = 1.12;
+    torso.castShadow = true;
+    const core = new THREE.Mesh(toFacetedTriangles(new THREE.OctahedronGeometry(0.38, 0)), coreMat);
+    core.position.set(0, 1.18, 0.42);
+    core.name = 'golemCore';
+    const head = new THREE.Mesh(toFacetedTriangles(new THREE.OctahedronGeometry(0.46, 0)), rockMat);
+    head.position.set(0, 1.98, 0);
+    body.add(torso, core, head);
+
+    for (const s of [-1, 1] as const) {
+      const crystal = new THREE.Mesh(toFacetedTriangles(new THREE.ConeGeometry(0.24, 0.76, 5)), gemMat);
+      crystal.position.set(s * 0.62, 1.72, 0);
+      crystal.rotation.z = s * -0.4;
+      const fist = new THREE.Mesh(toFacetedTriangles(new THREE.OctahedronGeometry(0.38, 0)), rockMat);
+      fist.position.set(s * 0.92, 0.96, 0.22);
+      fist.name = s < 0 ? 'fistL' : 'fistR';
+      const leg = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.4, 0.56, 0.44)), rockMat);
+      leg.position.set(s * 0.34, 0.28, 0);
+      body.add(crystal, fist, leg);
+    }
+
+    const shockRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.0, 0.14, 4, 12),
+      createPs1Material({ color: 0xff52dc, emissive: 0xd918bf, emissiveIntensity: 0.95, roughness: 0.2, transparent: true, opacity: 0.9 }),
+    );
+    shockRing.rotation.x = Math.PI / 2;
+    shockRing.position.y = 0.16;
+    shockRing.name = 'shockRing';
+    shockRing.visible = false;
+    g.add(body, shockRing);
+    return g;
+  }
+
+  if (kind === 'geodeBeetle') {
+    const shellMat = createPs1Material({ color: 0xe638c6, emissive: 0x6e0e63, emissiveIntensity: 0.52, roughness: 0.28 });
+    const bellyMat = createPs1Material({ map: textures?.crystalRock, color: 0x8d6de0, roughness: 0.75 });
+    const hornMat = createPs1Material({ color: 0x5ef2ff, emissive: 0x1680b8, emissiveIntensity: 0.75, roughness: 0.25 });
+
+    const wheel = new THREE.Group();
+    wheel.name = 'beetleWheel';
+    wheel.position.y = 0.62;
+    const shell = new THREE.Mesh(toFacetedTriangles(new THREE.DodecahedronGeometry(0.56, 0)), shellMat);
+    shell.castShadow = true;
+    const band = new THREE.Mesh(toFacetedTriangles(new THREE.BoxGeometry(0.86, 0.38, 0.96)), bellyMat);
+    band.position.y = -0.18;
+    wheel.add(shell, band);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const spine = new THREE.Mesh(toFacetedTriangles(new THREE.ConeGeometry(0.14, 0.36, 4)), hornMat);
+      spine.position.set(0, Math.cos(a) * 0.58, Math.sin(a) * 0.58);
+      spine.rotation.x = a;
+      wheel.add(spine);
+    }
+    g.add(wheel);
+    return g;
+  }
+
   const metalMat = createPs1Material({ color: 0x3b354a, roughness: 0.32, metalness: 0.65 });
   const coreMat = createPs1Material({
     color: 0xff3b30,
@@ -2758,6 +3393,98 @@ export function createHazardModel(
     beamBot.position.y = -0.22;
     arc.add(beamTop, beamCore, beamBot);
     g.add(arc);
+    return g;
+  }
+
+  if (kind === 'fireHazard') {
+    const frames = getPs1FireSpriteFrames();
+    const bowlTopTex = getPs1BrazierTopTexture();
+
+    const bronzeRimMat = createPs1Material({ color: 0x4d3017, roughness: 0.72, metalness: 0.28 });
+    const bronzeUnderMat = createPs1Material({ color: 0x2b241d, roughness: 0.85, metalness: 0.2 });
+    const bowlFaceMat = createPs1Material({
+      map: bowlTopTex,
+      color: 0xd4be55,
+      emissive: 0x4a3908,
+      emissiveIntensity: 0.32,
+      roughness: 0.76,
+    });
+    const emberMat = createPs1Material({
+      color: 0xffc633,
+      emissive: 0xff6a00,
+      emissiveIntensity: 0.35,
+      roughness: 0.4,
+    });
+
+    // Compact low-poly dark bronze octagonal fire vent/ring sitting directly on top of the platform
+    const rim = new THREE.Mesh(
+      createTaperedPrism(0.76, 0.56, 0.14, 8),
+      [bronzeRimMat, bowlFaceMat, bronzeUnderMat],
+    );
+    rim.position.set(0, 0.07, 0);
+    g.add(rim);
+
+    // Subtle scorched glowing pit core in the center of the dish
+    const ember = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.06, 8), emberMat);
+    ember.name = 'fireEmber';
+    ember.position.set(0, 0.14, 0);
+    g.add(ember);
+
+    // Tall, narrow 2D pixelated PS1 animated flame sprite sheet (two layered billboard sprites)
+    const fireSheet = new THREE.Group();
+    fireSheet.name = 'fireSheet';
+    fireSheet.position.set(0, 0.08, 0);
+    fireSheet.userData.frames = frames;
+
+    const mainFlameMat = new THREE.SpriteMaterial({
+      map: frames[0],
+      transparent: true,
+      alphaTest: 0.08,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+      color: 0xffffff,
+    });
+    const mainFlame = new THREE.Sprite(mainFlameMat);
+    mainFlame.name = 'fireSpriteMain';
+    mainFlame.center.set(0.5, 0.04);
+    mainFlame.position.set(-0.04, 0, 0.04);
+    mainFlame.scale.set(1.52, 2.55, 1);
+    fireSheet.add(mainFlame);
+
+    const subFlameMat = new THREE.SpriteMaterial({
+      map: frames[2],
+      transparent: true,
+      alphaTest: 0.08,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+      color: 0xffe4c4,
+      opacity: 0.88,
+    });
+    const subFlame = new THREE.Sprite(subFlameMat);
+    subFlame.name = 'fireSpriteSub';
+    subFlame.center.set(0.5, 0.04);
+    subFlame.position.set(0.18, 0.02, -0.05);
+    subFlame.scale.set(1.08, 1.92, 1);
+    fireSheet.add(subFlame);
+
+    // Warm additive halo sprite right at the flame root so it lights the olive-gold brazier dish
+    const glowMat = new THREE.SpriteMaterial({
+      map: frames[1],
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      color: 0xffaa22,
+      opacity: 0.36,
+    });
+    const glowFlame = new THREE.Sprite(glowMat);
+    glowFlame.name = 'fireSpriteGlow';
+    glowFlame.center.set(0.5, 0.12);
+    glowFlame.position.set(0, 0, 0.08);
+    glowFlame.scale.set(1.85, 2.25, 1);
+    fireSheet.add(glowFlame);
+
+    fireSheet.visible = false;
+    g.add(fireSheet);
     return g;
   }
 
@@ -4249,6 +4976,9 @@ export function createPropModel(
       }
       g.add(mGroup);
     }
+  } else if (prop.kind === 'wallCutout') {
+    // Wall cutouts removed entirely per user request - no wall or cutout mesh is created
+    return g;
   } else if (prop.kind === 'rock') {
     const rockMat = createPs1Material({ map: textures.stone, roughness: 0.88 });
     const r = new THREE.Mesh(toFacetedTriangles(new THREE.DodecahedronGeometry(0.85, 0)), rockMat);

@@ -2,7 +2,12 @@ import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { applyCrashGlbPose, loadCrashGlbRig, type CrashGlbRig } from '../game/crashGlb';
 import { computeCrashGlbPose, type CrashAnimState, type CrashExprKind } from '../game/crashRigMath';
-import { detectSoftwareWebGL } from '../game/engine';
+import {
+  createSafeWebGLRenderer,
+  detectSoftwareWebGL,
+  disposeWebGLRenderer,
+} from '../game/engine';
+import { getActivePerfProfile } from '../game/mobileProfile';
 import type { ProgressMap, StageDef, StageId } from '../game/types';
 
 interface IslandWorldMapProps {
@@ -43,6 +48,9 @@ const STAGE_SPOT_TUNING: Partial<Record<StageId, StageSpotTuning>> = {
   'ch5-boss': { angleJitter: 0.03, rScale: 1.12, yOff: 0.34 },
   'stormy-ascent': { angleJitter: 0.02, rScale: 1.24, yOff: 0.56 },
   'road-to-nowhere': { angleJitter: -0.02, rScale: 1.22, yOff: 0.44 },
+  'side-coconut-run': { angleJitter: 0.02, rScale: 1.15, yOff: 0.06 },
+  'side-slime-lab': { angleJitter: -0.02, rScale: 1.14, yOff: 0.14 },
+  'side-shadow-keep': { angleJitter: 0.02, rScale: 1.18, yOff: 0.32 },
 };
 
 const BASE_RX = 7.75;
@@ -357,9 +365,15 @@ function buildUniqueStageNode(
   // Low earthy base collar blending each pad organically into the golden beach
   const pedH = Math.max(0.2, node.y + 0.16);
   const pedMat =
-    stage.id === 'ch5-level' || stage.id === 'ch5-boss' || stage.id === 'stormy-ascent'
+    stage.id === 'ch5-level' ||
+    stage.id === 'ch5-boss' ||
+    stage.id === 'stormy-ascent' ||
+    stage.id === 'side-shadow-keep'
       ? mats.darkRock
-      : stage.id === 'ch4-level' || stage.id === 'ch4-boss' || stage.id === 'toxic-level'
+      : stage.id === 'ch4-level' ||
+          stage.id === 'ch4-boss' ||
+          stage.id === 'toxic-level' ||
+          stage.id === 'side-slime-lab'
         ? mats.steel
         : stage.id === 'ch3-level' || stage.id === 'ch3-boss'
           ? mats.darkRock
@@ -443,6 +457,18 @@ function buildUniqueStageNode(
     case 'ch5-boss':
       padGeo = new THREE.CylinderGeometry(0.74, 0.6, 0.18, 8);
       if (!stat?.cleared) padColor = 0x3ed960;
+      break;
+    case 'side-coconut-run':
+      padGeo = new THREE.CylinderGeometry(0.62, 0.68, 0.14, 12);
+      if (!stat?.cleared) padColor = 0x5cd6ff;
+      break;
+    case 'side-slime-lab':
+      padGeo = new THREE.CylinderGeometry(0.64, 0.68, 0.15, 8);
+      if (!stat?.cleared) padColor = 0xffb347;
+      break;
+    case 'side-shadow-keep':
+      padGeo = new THREE.BoxGeometry(1.16, 0.16, 1.16);
+      if (!stat?.cleared) padColor = 0xff49d8;
       break;
     default:
       padGeo = new THREE.CylinderGeometry(0.58, 0.64, 0.14, 12);
@@ -828,6 +854,56 @@ function buildUniqueStageNode(
       break;
     }
 
+    case 'side-coconut-run': {
+      // Frostbite Ridge: icy glacier shelf + crystalline spikes + snowdrift
+      const iceMat = new THREE.MeshStandardMaterial({ color: 0x7be0ff, emissive: 0x166d94, emissiveIntensity: 0.25, roughness: 0.28 });
+      const snowMat = new THREE.MeshStandardMaterial({ color: 0xf2fbff, roughness: 0.72 });
+      const glacier = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.5, 0.12, 8), snowMat);
+      glacier.position.set(0, -0.04, -0.55);
+      const peak1 = new THREE.Mesh(new THREE.ConeGeometry(0.58, 1.65, 5), iceMat);
+      peak1.position.set(-0.68, 0.78, -1.05);
+      const peak2 = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.25, 5), iceMat);
+      peak2.position.set(0.75, 0.58, -0.82);
+      const drift = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.35, 0.6), snowMat);
+      drift.position.set(0.2, 0.15, -0.45);
+      root.add(glacier, peak1, peak2, drift);
+      break;
+    }
+
+    case 'side-slime-lab': {
+      // Skyway Citadel: sunlit marble cloud base + golden sky pillars + sunset arch ring
+      const marbleMat = new THREE.MeshStandardMaterial({ color: 0xfff0d9, roughness: 0.58 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xffc44d, emissive: 0x804f08, emissiveIntensity: 0.25, roughness: 0.35 });
+      const cloudBase = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.48, 0.12, 12), marbleMat);
+      cloudBase.position.set(0, -0.04, -0.6);
+      const colL = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 1.35, 8), marbleMat);
+      colL.position.set(-0.62, 0.62, -1.1);
+      const colR = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 1.35, 8), marbleMat);
+      colR.position.set(0.62, 0.62, -1.1);
+      const archRing = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.12, 6, 12, Math.PI), goldMat);
+      archRing.position.set(0, 1.25, -1.1);
+      root.add(cloudBase, colL, colR, archRing);
+      break;
+    }
+
+    case 'side-shadow-keep': {
+      // Crystal Cavern: deep obsidian base + glowing magenta & cyan crystal clusters
+      const cyanMat = new THREE.MeshStandardMaterial({ color: 0x45f2ff, emissive: 0x1180a8, emissiveIntensity: 0.55, roughness: 0.25 });
+      const magMat = new THREE.MeshStandardMaterial({ color: 0xff49d8, emissive: 0x9c1284, emissiveIntensity: 0.55, roughness: 0.25 });
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1.15), mats.darkRock);
+      base.position.set(0, 0.42, -1.35);
+      const shardC = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.85, 5), cyanMat);
+      shardC.position.set(-0.22, 1.42, -1.35);
+      shardC.rotation.z = 0.16;
+      const shardM = new THREE.Mesh(new THREE.ConeGeometry(0.36, 1.45, 5), magMat);
+      shardM.position.set(0.48, 1.12, -1.15);
+      shardM.rotation.z = -0.24;
+      const shardS = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.95, 5), cyanMat);
+      shardS.position.set(-0.78, 0.62, -0.78);
+      root.add(base, shardC, shardM, shardS);
+      break;
+    }
+
     default:
       if (rng() > 0.5) {
         const p = createLowPolyPalm(mats.bark, mats.frond, rng, 0.72);
@@ -859,20 +935,25 @@ export const IslandWorldMap: React.FC<IslandWorldMapProps> = ({
     if (!container) return;
 
     const isSoftwareGl = detectSoftwareWebGL();
-    const width = Math.max(container.clientWidth, 640);
-    const height = Math.max(container.clientHeight, 360);
+    const perfProfile = getActivePerfProfile('auto');
+    const isLeanMobile = isSoftwareGl || perfProfile.tier !== 'high';
+    const width = Math.max(container.clientWidth, 480);
+    const height = Math.max(container.clientHeight, 270);
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
+    const renderer = createSafeWebGLRenderer({
+      antialias: !isSoftwareGl && perfProfile.worldMapAntialias,
       alpha: false,
-      powerPreference: 'high-performance',
+      powerPreference: isLeanMobile ? 'default' : 'high-performance',
     });
+    if (!renderer) return;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSoftwareGl ? 1 : 2));
+    renderer.setPixelRatio(
+      isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, perfProfile.worldMapDpr),
+    );
     renderer.setSize(width, height, false);
     renderer.domElement.className = 'w-full h-full block';
-    renderer.domElement.style.imageRendering = isSoftwareGl ? 'pixelated' : 'auto';
+    renderer.domElement.style.imageRendering = isLeanMobile ? 'pixelated' : 'auto';
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -1595,15 +1676,29 @@ export const IslandWorldMap: React.FC<IslandWorldMapProps> = ({
       );
       camera.lookAt(Math.sin(curAngle) * 0.5, 2.75, Math.cos(curAngle) * 0.4);
 
-      renderer.render(scene, camera);
-      if (isSoftwareGl) {
+      if (document.hidden) {
         swTimeoutId = window.setTimeout(() => {
-          rafId = requestAnimationFrame(renderFrame);
-        }, 45);
+          if (alive) rafId = requestAnimationFrame(renderFrame);
+        }, 120);
+        return;
+      }
+
+      renderer.render(scene, camera);
+      if (isSoftwareGl || perfProfile.uiLogoFrameIntervalMs > 0) {
+        const delay = isSoftwareGl ? 45 : Math.min(28, perfProfile.uiLogoFrameIntervalMs);
+        swTimeoutId = window.setTimeout(() => {
+          if (alive) rafId = requestAnimationFrame(renderFrame);
+        }, delay);
       } else {
         rafId = requestAnimationFrame(renderFrame);
       }
     };
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      alive = false;
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
 
     renderFrame(performance.now());
 
@@ -1612,10 +1707,11 @@ export const IslandWorldMap: React.FC<IslandWorldMapProps> = ({
       cancelAnimationFrame(rafId);
       if (swTimeoutId) window.clearTimeout(swTimeoutId);
       window.removeEventListener('resize', onResize);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       if (glbRig) glbRig.disposed = true;
       for (const tex of texturesToDispose) tex.dispose();
-      renderer.dispose();
+      disposeWebGLRenderer(renderer);
       if (renderer.domElement.parentElement === container) {
         container.removeChild(renderer.domElement);
       }

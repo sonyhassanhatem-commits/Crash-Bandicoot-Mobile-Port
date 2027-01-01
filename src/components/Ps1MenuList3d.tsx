@@ -1,6 +1,11 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { detectSoftwareWebGL } from '../game/engine';
+import {
+  createSafeWebGLRenderer,
+  detectSoftwareWebGL,
+  disposeWebGLRenderer,
+} from '../game/engine';
+import { getActivePerfProfile } from '../game/mobileProfile';
 import { createPs1PointerMesh, createPs1WordGroup } from '../game/ps1Text3d';
 
 export interface Ps1MenuItem {
@@ -35,6 +40,7 @@ export const Ps1MenuList3d: React.FC<Ps1MenuList3dProps> = ({
   const mountRef = useRef<HTMLDivElement | null>(null);
   const selectedIndexRef = useRef(selectedIndex);
   selectedIndexRef.current = selectedIndex;
+  const [glUnavailable, setGlUnavailable] = useState(false);
 
   const itemsKey = useMemo(
     () => items.map((item) => `${item.id}:${item.label3d}`).join('|'),
@@ -50,11 +56,17 @@ export const Ps1MenuList3d: React.FC<Ps1MenuList3dProps> = ({
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-    const renderer = new THREE.WebGLRenderer({
+    const maybeRenderer = createSafeWebGLRenderer({
       antialias: false,
       alpha: true,
       powerPreference: 'high-performance',
     });
+    if (!maybeRenderer) {
+      setGlUnavailable(true);
+      return;
+    }
+    const renderer = maybeRenderer;
+    setGlUnavailable(false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.toneMappingExposure = 1.0;
@@ -73,7 +85,17 @@ export const Ps1MenuList3d: React.FC<Ps1MenuList3dProps> = ({
 
     const scene = new THREE.Scene();
     const fovDeg = 32;
-    const camZ = items.length >= 5 ? 8.35 : items.length >= 3 ? 7.6 : 6.4;
+    const totalRows = items.length;
+    const camZ =
+      totalRows >= 7
+        ? 9.65
+        : totalRows >= 6
+          ? 8.95
+          : totalRows >= 5
+            ? 8.35
+            : totalRows >= 3
+              ? 7.6
+              : 6.4;
     const halfH = camZ * Math.tan(THREE.MathUtils.degToRad(fovDeg * 0.5));
     const camera = new THREE.PerspectiveCamera(fovDeg, initW / initH, 0.1, 35);
     camera.position.set(0, 0, camZ);
@@ -94,14 +116,17 @@ export const Ps1MenuList3d: React.FC<Ps1MenuList3dProps> = ({
     scene.add(menuGroup);
 
     const disposables: Array<{ dispose: () => void }> = [];
-    const totalRows = items.length;
     const rowY = (r: number) => halfH * (1 - (2 * r + 1) / totalRows);
     const scalePerRow =
-      totalRows >= 5
-        ? Math.min(letterScale, 0.38)
-        : totalRows <= 2
-          ? Math.max(letterScale, 0.48)
-          : letterScale;
+      totalRows >= 7
+        ? Math.min(letterScale, 0.3)
+        : totalRows >= 6
+          ? Math.min(letterScale, 0.34)
+          : totalRows >= 5
+            ? Math.min(letterScale, 0.38)
+            : totalRows <= 2
+              ? Math.max(letterScale, 0.48)
+              : letterScale;
 
     let maxSpanRight = 2.6;
     let maxSpanLeft = 3.2;
@@ -123,9 +148,9 @@ export const Ps1MenuList3d: React.FC<Ps1MenuList3dProps> = ({
       const y = rowY(idx);
       const box = new THREE.Box3().setFromObject(built.group);
       const width = Math.max(1.2, box.max.x - box.min.x);
-      const anchorX = align === 'center' ? 0.16 : -2.55;
+      const anchorX = align === 'center' ? 0.14 : totalRows >= 6 ? -2.8 : -2.55;
       const pointerX =
-        align === 'center' ? anchorX - width * 0.5 - 0.55 : anchorX - 0.58;
+        align === 'center' ? anchorX - width * 0.5 - 0.52 : anchorX - 0.58;
 
       maxSpanRight = Math.max(
         maxSpanRight,
@@ -146,7 +171,7 @@ export const Ps1MenuList3d: React.FC<Ps1MenuList3dProps> = ({
     });
 
     const pointer = createPs1PointerMesh();
-    pointer.mesh.scale.setScalar(totalRows >= 5 ? 0.62 : 0.68);
+    pointer.mesh.scale.setScalar(totalRows >= 7 ? 0.5 : totalRows >= 5 ? 0.58 : 0.68);
     menuGroup.add(pointer.mesh);
     disposables.push(pointer.mesh.geometry, pointer.frontMat, pointer.sideMat);
 
@@ -171,6 +196,13 @@ export const Ps1MenuList3d: React.FC<Ps1MenuList3dProps> = ({
     let rafId = 0;
     let timeoutId = 0;
     const startMs = performance.now();
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      disposed = true;
+      setGlUnavailable(true);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
 
     function applyMenuPose(elapsedSec: number) {
       const activeIdx = Math.max(0, Math.min(wordRows.length - 1, selectedIndexRef.current));
@@ -203,29 +235,50 @@ export const Ps1MenuList3d: React.FC<Ps1MenuList3dProps> = ({
       );
     }
 
+    const frameIntervalMs = isSoftwareGl ? 45 : getActivePerfProfile('auto').uiLogoFrameIntervalMs;
+
     function tick() {
       if (disposed) return;
+      if (document.hidden) {
+        timeoutId = window.setTimeout(() => {
+          if (!disposed) rafId = window.requestAnimationFrame(tick);
+        }, 160);
+        return;
+      }
       const elapsedSec = (performance.now() - startMs) / 1000;
       applyMenuPose(elapsedSec);
       renderer.render(scene, camera);
 
       if (prefersReducedMotion) return;
-      rafId = window.requestAnimationFrame(tick);
+      if (frameIntervalMs > 0) {
+        timeoutId = window.setTimeout(() => {
+          if (!disposed) rafId = window.requestAnimationFrame(tick);
+        }, frameIntervalMs);
+      } else {
+        rafId = window.requestAnimationFrame(tick);
+      }
     }
 
     applyMenuPose(0);
     renderer.render(scene, camera);
     if (!prefersReducedMotion) {
-      rafId = window.requestAnimationFrame(tick);
+      if (frameIntervalMs > 0) {
+        timeoutId = window.setTimeout(() => {
+          if (!disposed) rafId = window.requestAnimationFrame(tick);
+        }, frameIntervalMs);
+      } else {
+        rafId = window.requestAnimationFrame(tick);
+      }
     }
 
     return () => {
       disposed = true;
       window.removeEventListener('resize', fitAspect);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       if (rafId) window.cancelAnimationFrame(rafId);
       if (timeoutId) window.clearTimeout(timeoutId);
       for (const item of disposables) item.dispose();
-      renderer.dispose();
+      disposeWebGLRenderer(renderer);
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
@@ -237,7 +290,7 @@ export const Ps1MenuList3d: React.FC<Ps1MenuList3dProps> = ({
       <div
         ref={mountRef}
         aria-hidden="true"
-        className="absolute inset-0 pointer-events-none"
+        className={`absolute inset-0 pointer-events-none ${glUnavailable ? 'hidden' : 'block'}`}
       />
 
       <nav
@@ -263,9 +316,21 @@ export const Ps1MenuList3d: React.FC<Ps1MenuList3dProps> = ({
                 onSelectIndex(idx);
                 item.action();
               }}
-              className="w-full h-full flex items-center text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 rounded px-2"
+              className={`w-full h-full flex items-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 rounded px-3 ${
+                align === 'center' ? 'justify-center text-center' : 'text-left'
+              }`}
             >
-              <span className="sr-only">{item.ariaLabel ?? item.label3d}</span>
+              {glUnavailable ? (
+                <span
+                  className={`font-display text-lg sm:text-2xl tracking-wide ps1-outline ${
+                    active ? 'text-[#fff326] scale-105' : 'text-[#e09d12]'
+                  }`}
+                >
+                  {active ? `▶ ${item.label3d}` : item.label3d}
+                </span>
+              ) : (
+                <span className="sr-only">{item.ariaLabel ?? item.label3d}</span>
+              )}
             </button>
           );
         })}

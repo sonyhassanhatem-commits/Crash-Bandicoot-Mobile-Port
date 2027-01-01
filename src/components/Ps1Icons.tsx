@@ -262,6 +262,29 @@ export const CrateIconSvg: React.FC<{ className?: string }> = ({ className = 'w-
   </svg>
 );
 
+export const QuestionCrateIconSvg: React.FC<{ className?: string }> = ({ className = 'w-12 h-12' }) => (
+  <svg viewBox="0 0 28 28" className={className} aria-hidden="true">
+    <rect x="2" y="2" width="24" height="24" rx="2" fill="#c46b1d" stroke="#180a04" strokeWidth="2.5" />
+    <rect x="4.5" y="4.5" width="19" height="19" fill="#d9822b" stroke="#6d350a" strokeWidth="1.8" />
+    <line x1="4.5" y1="10.5" x2="23.5" y2="10.5" stroke="#8a440d" strokeWidth="1.2" />
+    <line x1="4.5" y1="17.5" x2="23.5" y2="17.5" stroke="#8a440d" strokeWidth="1.2" />
+    <text
+      x="14"
+      y="20.2"
+      textAnchor="middle"
+      fontFamily="'Bungee', Impact, sans-serif"
+      fontSize="17"
+      fontWeight="900"
+      fill="#ffe629"
+      stroke="#241100"
+      strokeWidth="2.4"
+      paintOrder="stroke fill"
+    >
+      ?
+    </text>
+  </svg>
+);
+
 export const VictoryChamberSvg: React.FC<{ gemEarned: boolean }> = ({ gemEarned }) => (
   <svg
     viewBox="0 0 640 380"

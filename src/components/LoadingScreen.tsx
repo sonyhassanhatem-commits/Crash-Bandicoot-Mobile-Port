@@ -1,6 +1,12 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import {
+  createSafeWebGLRenderer,
+  detectSoftwareWebGL,
+  disposeWebGLRenderer,
+} from '../game/engine';
 import { patchPs1Shader } from '../game/ps1Shader';
+import { Ps1Text3d } from './Ps1Text3d';
 
 interface LoadingScreenProps {
   stageTitle: string;
@@ -408,12 +414,13 @@ function buildScallopedBracketShape(): THREE.Shape {
 
 export const LoadingScreen: React.FC<LoadingScreenProps> = ({
   stageTitle,
-  durationMs = 15000,
+  durationMs = 2200,
   onComplete,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const mountedAtRef = useRef<number>(Date.now());
   const completedRef = useRef(false);
+  const [glUnavailable, setGlUnavailable] = useState(false);
 
   const finish = () => {
     if (completedRef.current) return;
@@ -427,7 +434,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
 
     const timer = window.setTimeout(finish, durationMs);
     const onKey = (e: KeyboardEvent) => {
-      if (Date.now() - mountedAtRef.current < 800) return;
+      if (Date.now() - mountedAtRef.current < 180) return;
       if (e.code === 'Space' || e.code === 'Enter') {
         e.preventDefault();
         finish();
@@ -444,30 +451,22 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
     const container = mountRef.current;
     if (!container) return;
 
-    const isSoftwareGl = (() => {
-      try {
-        const probe = document.createElement('canvas');
-        const gl = probe.getContext('webgl2');
-        if (!gl) return true;
-        const ext = gl.getExtension('WEBGL_debug_renderer_info');
-        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-        const gpu = String(gl.getParameter(param));
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
-        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-      } catch {
-        return true;
-      }
-    })();
-
+    const isSoftwareGl = detectSoftwareWebGL();
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-    const renderer = new THREE.WebGLRenderer({
+    const maybeRenderer = createSafeWebGLRenderer({
       antialias: false,
       alpha: false,
       powerPreference: 'high-performance',
     });
+    if (!maybeRenderer) {
+      setGlUnavailable(true);
+      return;
+    }
+    const renderer = maybeRenderer;
+    setGlUnavailable(false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.toneMappingExposure = 1.0;
@@ -720,6 +719,13 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
     let timeoutId = 0;
     const startMs = performance.now();
 
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      disposed = true;
+      setGlUnavailable(true);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
+
     function applyPlaquePose(elapsedSec: number) {
       if (prefersReducedMotion) {
         plaqueGroup.scale.setScalar(1);
@@ -742,23 +748,36 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
       renderer.render(scene, camera);
 
       if (prefersReducedMotion) return;
-      rafId = window.requestAnimationFrame(tick);
+      if (isSoftwareGl) {
+        timeoutId = window.setTimeout(() => {
+          if (!disposed) rafId = window.requestAnimationFrame(tick);
+        }, 45);
+      } else {
+        rafId = window.requestAnimationFrame(tick);
+      }
     }
 
     // Immediate first paint frame so there is zero empty flicker
     applyPlaquePose(0.28);
     renderer.render(scene, camera);
     if (!prefersReducedMotion) {
-      rafId = window.requestAnimationFrame(tick);
+      if (isSoftwareGl) {
+        timeoutId = window.setTimeout(() => {
+          if (!disposed) rafId = window.requestAnimationFrame(tick);
+        }, 45);
+      } else {
+        rafId = window.requestAnimationFrame(tick);
+      }
     }
 
     return () => {
       disposed = true;
       window.removeEventListener('resize', handleResize);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       if (rafId) window.cancelAnimationFrame(rafId);
       if (timeoutId) window.clearTimeout(timeoutId);
       for (const item of disposables) item.dispose();
-      renderer.dispose();
+      disposeWebGLRenderer(renderer);
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
@@ -770,17 +789,26 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
       role="status"
       aria-label={`Loading ${stageTitle}`}
       onClick={() => {
-        if (Date.now() - mountedAtRef.current >= 260) {
+        if (Date.now() - mountedAtRef.current >= 180) {
           finish();
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black select-none cursor-pointer"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black select-none cursor-pointer"
     >
       <div
         ref={mountRef}
         data-testid="loading-3d-canvas"
-        className="w-full h-full max-w-[1040px] max-h-[720px]"
+        className={`w-full h-full max-w-[1040px] max-h-[720px] ${glUnavailable ? 'hidden' : 'block'}`}
       />
+      {glUnavailable && (
+        <div className="text-center max-w-[90vw] flex flex-col items-center gap-2">
+          <Ps1Text3d text="LOADING" color="gold" size="2xl" />
+          <Ps1Text3d text={stageTitle} color="cream" size="lg" />
+        </div>
+      )}
+      <div className="fixed bottom-5 left-1/2 -translate-x-1/2 pointer-events-none whitespace-nowrap">
+        <Ps1Text3d text="TAP OR PRESS SPACE" color="cream" size="sm" arched={false} />
+      </div>
     </div>
   );
 };

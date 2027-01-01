@@ -1,6 +1,11 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { detectSoftwareWebGL } from '../game/engine';
+import {
+  createSafeWebGLRenderer,
+  detectSoftwareWebGL,
+  disposeWebGLRenderer,
+} from '../game/engine';
+import { getActivePerfProfile } from '../game/mobileProfile';
 import {
   buildCurvedPlaqueBoard,
   plaqueArchYAt,
@@ -17,6 +22,7 @@ export const TitleLogo3d: React.FC<TitleLogo3dProps> = ({
   className = 'relative w-[440px] sm:w-[560px] max-w-[92vw] h-[165px] sm:h-[212px] select-none',
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const [glUnavailable, setGlUnavailable] = useState(false);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -27,11 +33,17 @@ export const TitleLogo3d: React.FC<TitleLogo3dProps> = ({
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-    const renderer = new THREE.WebGLRenderer({
+    const maybeRenderer = createSafeWebGLRenderer({
       antialias: false,
       alpha: true,
       powerPreference: 'high-performance',
     });
+    if (!maybeRenderer) {
+      setGlUnavailable(true);
+      return;
+    }
+    const renderer = maybeRenderer;
+    setGlUnavailable(false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.toneMappingExposure = 1.0;
@@ -228,6 +240,13 @@ export const TitleLogo3d: React.FC<TitleLogo3dProps> = ({
     let timeoutId = 0;
     const startMs = performance.now();
 
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      disposed = true;
+      setGlUnavailable(true);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
+
     function applyPose(elapsedSec: number) {
       if (prefersReducedMotion) {
         plaqueGroup.rotation.set(-0.04, 0.08, 0);
@@ -238,29 +257,50 @@ export const TitleLogo3d: React.FC<TitleLogo3dProps> = ({
       plaqueGroup.rotation.z = Math.sin(elapsedSec * 1.05) * 0.015;
     }
 
+    const frameIntervalMs = isSoftwareGl ? 45 : getActivePerfProfile('auto').uiLogoFrameIntervalMs;
+
     function tick() {
       if (disposed) return;
+      if (document.hidden) {
+        timeoutId = window.setTimeout(() => {
+          if (!disposed) rafId = window.requestAnimationFrame(tick);
+        }, 160);
+        return;
+      }
       const elapsedSec = (performance.now() - startMs) / 1000;
       applyPose(elapsedSec);
       renderer.render(scene, camera);
 
       if (prefersReducedMotion) return;
-      rafId = window.requestAnimationFrame(tick);
+      if (frameIntervalMs > 0) {
+        timeoutId = window.setTimeout(() => {
+          if (!disposed) rafId = window.requestAnimationFrame(tick);
+        }, frameIntervalMs);
+      } else {
+        rafId = window.requestAnimationFrame(tick);
+      }
     }
 
     applyPose(0);
     renderer.render(scene, camera);
     if (!prefersReducedMotion) {
-      rafId = window.requestAnimationFrame(tick);
+      if (frameIntervalMs > 0) {
+        timeoutId = window.setTimeout(() => {
+          if (!disposed) rafId = window.requestAnimationFrame(tick);
+        }, frameIntervalMs);
+      } else {
+        rafId = window.requestAnimationFrame(tick);
+      }
     }
 
     return () => {
       disposed = true;
       window.removeEventListener('resize', handleResize);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       if (rafId) window.cancelAnimationFrame(rafId);
       if (timeoutId) window.clearTimeout(timeoutId);
       for (const item of disposables) item.dispose();
-      renderer.dispose();
+      disposeWebGLRenderer(renderer);
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
@@ -274,7 +314,21 @@ export const TitleLogo3d: React.FC<TitleLogo3dProps> = ({
       data-testid="title-logo-3d"
       className={className}
     >
-      <div ref={mountRef} aria-hidden="true" className="w-full h-full" />
+      <div
+        ref={mountRef}
+        aria-hidden="true"
+        className={`w-full h-full ${glUnavailable ? 'hidden' : 'block'}`}
+      />
+      {glUnavailable && (
+        <div className="ps1-plank-panel rounded-lg w-full h-full flex flex-col items-center justify-center px-4 text-center">
+          <div className="font-display text-2xl sm:text-4xl text-[#ffef00] ps1-outline tracking-wide leading-none">
+            BANDICOOT
+          </div>
+          <div className="mt-1 font-display text-sm sm:text-lg text-[#fff8e8] ps1-outline-sm tracking-widest">
+            ISLAND &apos;96
+          </div>
+        </div>
+      )}
       <span className="sr-only">BANDICOOT ISLAND &apos;96</span>
     </div>
   );
@@ -294,6 +348,7 @@ export const PlaqueBanner3d: React.FC<PlaqueBanner3dProps> = ({
   className = 'relative w-[420px] sm:w-[520px] max-w-[92vw] h-[142px] sm:h-[178px] select-none',
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const [glUnavailable, setGlUnavailable] = useState(false);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -304,11 +359,17 @@ export const PlaqueBanner3d: React.FC<PlaqueBanner3dProps> = ({
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-    const renderer = new THREE.WebGLRenderer({
+    const maybeRenderer = createSafeWebGLRenderer({
       antialias: false,
       alpha: true,
       powerPreference: 'high-performance',
     });
+    if (!maybeRenderer) {
+      setGlUnavailable(true);
+      return;
+    }
+    const renderer = maybeRenderer;
+    setGlUnavailable(false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.toneMappingExposure = 1.0;
@@ -511,6 +572,13 @@ export const PlaqueBanner3d: React.FC<PlaqueBanner3dProps> = ({
     let timeoutId = 0;
     const startMs = performance.now();
 
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      disposed = true;
+      setGlUnavailable(true);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
+
     function applyPose(elapsedSec: number) {
       if (prefersReducedMotion) {
         plaqueGroup.rotation.set(-0.04, 0.06, 0);
@@ -521,29 +589,57 @@ export const PlaqueBanner3d: React.FC<PlaqueBanner3dProps> = ({
       plaqueGroup.rotation.z = Math.sin(elapsedSec * 1.05) * 0.014;
     }
 
+    const perfProfile = getActivePerfProfile('auto');
+    const frameIntervalMs = isSoftwareGl ? 45 : perfProfile.uiLogoFrameIntervalMs;
+
+    function scheduleNext() {
+      if (disposed || prefersReducedMotion || document.hidden) return;
+      if (frameIntervalMs > 0) {
+        timeoutId = window.setTimeout(() => {
+          if (!disposed && !document.hidden) rafId = window.requestAnimationFrame(tick);
+        }, frameIntervalMs);
+      } else {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    }
+
     function tick() {
-      if (disposed) return;
+      if (disposed || document.hidden) return;
       const elapsedSec = (performance.now() - startMs) / 1000;
       applyPose(elapsedSec);
       renderer.render(scene, camera);
-
-      if (prefersReducedMotion) return;
-      rafId = window.requestAnimationFrame(tick);
+      scheduleNext();
     }
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        if (timeoutId) {
+          window.clearTimeout(timeoutId);
+          timeoutId = 0;
+        }
+      } else if (!disposed && !prefersReducedMotion) {
+        scheduleNext();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
 
     applyPose(0);
     renderer.render(scene, camera);
-    if (!prefersReducedMotion) {
-      rafId = window.requestAnimationFrame(tick);
-    }
+    scheduleNext();
 
     return () => {
       disposed = true;
+      document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('resize', handleResize);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       if (rafId) window.cancelAnimationFrame(rafId);
       if (timeoutId) window.clearTimeout(timeoutId);
       for (const item of disposables) item.dispose();
-      renderer.dispose();
+      disposeWebGLRenderer(renderer);
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
@@ -557,7 +653,23 @@ export const PlaqueBanner3d: React.FC<PlaqueBanner3dProps> = ({
       data-testid={testId}
       className={className}
     >
-      <div ref={mountRef} aria-hidden="true" className="w-full h-full" />
+      <div
+        ref={mountRef}
+        aria-hidden="true"
+        className={`w-full h-full ${glUnavailable ? 'hidden' : 'block'}`}
+      />
+      {glUnavailable && (
+        <div className="ps1-plank-panel rounded-lg w-full h-full flex flex-col items-center justify-center px-4 text-center">
+          <div className="font-display text-2xl sm:text-3xl text-[#ffef00] ps1-outline tracking-wide uppercase leading-none">
+            {title}
+          </div>
+          {subtitle && (
+            <div className="mt-1 font-display text-xs sm:text-sm text-[#fff8e8] ps1-outline-sm tracking-wider uppercase">
+              {subtitle}
+            </div>
+          )}
+        </div>
+      )}
       <span className="sr-only">{title}</span>
     </div>
   );

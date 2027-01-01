@@ -89,6 +89,39 @@ const THEME_SCORES: Record<MusicTheme, ThemeScore> = {
     harmony: [146.83, 220.0, 293.66, 0, 261.63, 220.0, 207.65, 0, 146.83, 233.08, 293.66, 0, 220.0, 0, 174.61, 138.59],
     bass: [73.42, 146.83, 110.0, 146.83, 87.31, 146.83, 103.83, 138.59],
   },
+  arctic: {
+    stepSec: 0.21,
+    leadType: 'sine',
+    harmonyType: 'triangle',
+    bassType: 'sine',
+    leadGain: 0.024,
+    bassGain: 0.029,
+    lead: [523.25, 0, 659.25, 783.99, 698.46, 659.25, 587.33, 523.25, 493.88, 0, 587.33, 659.25, 783.99, 659.25, 587.33, 493.88],
+    harmony: [261.63, 392.0, 0, 329.63, 293.66, 0, 349.23, 0, 246.94, 392.0, 0, 329.63, 261.63, 0, 293.66, 0],
+    bass: [130.81, 0, 196.0, 164.81, 146.83, 0, 196.0, 146.83],
+  },
+  sky: {
+    stepSec: 0.195,
+    leadType: 'triangle',
+    harmonyType: 'sine',
+    bassType: 'triangle',
+    leadGain: 0.025,
+    bassGain: 0.026,
+    lead: [392.0, 493.88, 587.33, 0, 659.25, 587.33, 493.88, 587.33, 440.0, 523.25, 659.25, 0, 783.99, 659.25, 587.33, 493.88],
+    harmony: [196.0, 0, 293.66, 392.0, 246.94, 0, 293.66, 0, 220.0, 0, 329.63, 440.0, 261.63, 0, 329.63, 0],
+    bass: [196.0, 0, 146.83, 196.0, 220.0, 0, 164.81, 196.0],
+  },
+  crystal: {
+    stepSec: 0.225,
+    leadType: 'sine',
+    harmonyType: 'square',
+    bassType: 'triangle',
+    leadGain: 0.023,
+    bassGain: 0.03,
+    lead: [369.99, 440.0, 554.37, 0, 659.25, 554.37, 493.88, 440.0, 329.63, 440.0, 554.37, 739.99, 659.25, 554.37, 440.0, 369.99],
+    harmony: [185.0, 0, 277.18, 0, 220.0, 329.63, 0, 246.94, 164.81, 0, 277.18, 0, 185.0, 0, 220.0, 277.18],
+    bass: [92.5, 185.0, 110.0, 185.0, 82.41, 164.81, 110.0, 138.59],
+  },
   boss: {
     stepSec: 0.155,
     leadType: 'square',
@@ -113,17 +146,17 @@ const THEME_SCORES: Record<MusicTheme, ThemeScore> = {
   },
 };
 
-const INTRO_AUDIO_SRC = '/assets/aistudio/Crash_Bandicoot_1__Introduction_4d08277f.mp4';
+const INTRO_AUDIO_SRC = './assets/aistudio/Crash_Bandicoot_1__Introduction_4d08277f.mp4';
 
 const AUDIO_SAMPLES: Record<AudioSampleKey, string> = {
-  spin: '/assets/aistudio/crash-spin_373f0273.mp3',
-  tnt: '/assets/aistudio/tnt-crash-bandicoot_92933536.mp3',
-  aku: '/assets/aistudio/aku_aku_notification_d60245e7.mp3',
-  akuVanish: '/assets/aistudio/aku-aku-vanish-sound-effect-hq_4d309dac.mp3',
-  whoa: '/assets/aistudio/crash-bandicoot-sounds-woah_Px27tQT_49fbb797.mp3',
-  wumpa: '/assets/aistudio/crash-bandicoot-fruit_cb783cad.mp3',
-  extraLife: '/assets/aistudio/S0000003.NSF_00005_a192d18c.wav',
-  spinHit: '/assets/aistudio/S0000003.NSF_00035_f1a64220.wav',
+  spin: './assets/aistudio/crash-spin_373f0273.mp3',
+  tnt: './assets/aistudio/tnt-crash-bandicoot_92933536.mp3',
+  aku: './assets/aistudio/aku_aku_notification_d60245e7.mp3',
+  akuVanish: './assets/aistudio/aku-aku-vanish-sound-effect-hq_4d309dac.mp3',
+  whoa: './assets/aistudio/crash-bandicoot-sounds-woah_Px27tQT_49fbb797.mp3',
+  wumpa: './assets/aistudio/crash-bandicoot-fruit_cb783cad.mp3',
+  extraLife: './assets/aistudio/S0000003.NSF_00005_a192d18c.wav',
+  spinHit: './assets/aistudio/S0000003.NSF_00035_f1a64220.wav',
 };
 
 export class RetroAudioSynth {
@@ -1828,6 +1861,45 @@ export class RetroAudioSynth {
         osc.stop(t + 0.48);
       });
     }
+  }
+
+  public playStopwatchStart(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes = [587.33, 739.99, 880, 1174.66];
+    notes.forEach((freq, i) => {
+      const t = now + i * 0.052;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.18, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.24);
+    });
+  }
+
+  public playTimeCrateFreeze(bonusSec: number): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const baseFreq = bonusSec >= 3 ? 1046.5 : bonusSec === 2 ? 880 : 783.99;
+    [baseFreq, baseFreq * 1.25].forEach((freq, i) => {
+      const t = now + i * 0.04;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.04, t + 0.2);
+      g.gain.setValueAtTime(0.17, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.24);
+    });
   }
 
   public dispose(): void {

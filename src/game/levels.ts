@@ -233,10 +233,10 @@ export const STAGES: Record<StageId, StageDef> = {
     cameraZones: [
       {
         id: 'c2-topdown',
-        xMin: -50,
-        xMax: 50,
-        zMin: -300,
-        zMax: 30,
+        xMin: -60,
+        xMax: 60,
+        zMin: -270,
+        zMax: 40,
         mode: 'topDown',
       },
     ],
@@ -247,7 +247,10 @@ export const STAGES: Record<StageId, StageDef> = {
       { id: 'c2-lp2', x: 1.4, y: 1.3, z: -15.2, w: 3.4, h: 0.5, d: 3.4, tint: 'cloverpad' },
       { id: 'c2-lp3', x: -0.8, y: 1.3, z: -20.6, w: 3.4, h: 0.5, d: 3.4, tint: 'lilypad' },
       { id: 'c2-is1', x: 0.2, y: 1.25, z: -28.0, w: 4.8, h: 1.0, d: 5.6, tint: 'grass' },
-      { id: 'c2-br1', x: 0.0, y: 1.4, z: -38.5, w: 4.0, h: 0.9, d: 10.5, kind: 'bridge', tint: 'stone' },
+      // Staggered River Stepping Stones (parkour hops replacing flat bridge 1)
+      { id: 'c2-br1a', x: -1.6, y: 1.5, z: -34.4, w: 3.4, h: 0.9, d: 3.4, tint: 'stone' },
+      { id: 'c2-br1b', x: 1.6, y: 1.85, z: -39.2, w: 3.4, h: 0.9, d: 3.4, tint: 'cloverpad' },
+      { id: 'c2-br1c', x: -1.0, y: 1.6, z: -44.0, w: 3.4, h: 0.9, d: 3.4, tint: 'stone' },
       { id: 'c2-is2', x: 0.0, y: 1.25, z: -50.0, w: 5.4, h: 1.0, d: 7.0, tint: 'grass' },
       // Elevated Arched Mossy Log Bridge over Waterfall 1 plunge drop (+1.05 -> -0.92)!
       { id: 'c2-wf1', x: 0.0, y: 1.88, z: -58.5, w: 3.8, h: 1.05, d: 9.2, kind: 'bridge', tint: 'log' },
@@ -272,7 +275,10 @@ export const STAGES: Record<StageId, StageDef> = {
       { id: 'c2-lp6', x: 0.0, y: 1.65, z: -89.2, w: 3.8, h: 0.65, d: 3.8, tint: 'cloverpad' },
       { id: 'c2-lp7', x: 0.2, y: 0.55, z: -95.0, w: 3.4, h: 0.55, d: 3.4, tint: 'lilypad' },
       { id: 'c2-lp8', x: 2.2, y: -0.35, z: -100.5, w: 3.4, h: 0.5, d: 3.4, tint: 'cloverpad' },
-      { id: 'c2-br2', x: 0.0, y: -0.35, z: -108.5, w: 4.2, h: 0.9, d: 11.0, kind: 'bridge', tint: 'stone' },
+      // Stepped River Parkour Stones (replacing flat bridge 2)
+      { id: 'c2-br2a', x: -1.6, y: -0.25, z: -105.0, w: 3.4, h: 0.9, d: 3.4, tint: 'stone' },
+      { id: 'c2-br2b', x: 1.8, y: 0.1, z: -109.6, w: 3.4, h: 0.9, d: 3.4, tint: 'lilypad' },
+      { id: 'c2-br2c', x: -1.2, y: -0.25, z: -114.2, w: 3.4, h: 0.9, d: 3.4, tint: 'stone' },
       { id: 'c2-is4', x: 0.0, y: -0.5, z: -120.5, w: 5.8, h: 1.0, d: 7.5, tint: 'grass' },
       { id: 'c2-sw1', x: -4.8, y: -0.45, z: -128.0, w: 3.0, h: 0.5, d: 3.0, kind: 'switchBridge', tint: 'cloverpad' },
       { id: 'c2-sw2', x: -4.8, y: -0.45, z: -134.0, w: 3.0, h: 0.5, d: 3.0, kind: 'switchBridge', tint: 'cloverpad' },
@@ -298,7 +304,10 @@ export const STAGES: Record<StageId, StageDef> = {
       { id: 'c2-lp11', x: -2.4, y: -1.95, z: -160.0, w: 3.2, h: 0.5, d: 3.2, tint: 'cloverpad' },
       { id: 'c2-lp12', x: 2.2, y: -1.95, z: -165.5, w: 3.2, h: 0.5, d: 3.2, tint: 'lilypad' },
       { id: 'c2-is6', x: 0.0, y: -2.0, z: -173.5, w: 5.8, h: 1.0, d: 8.0, tint: 'grass' },
-      { id: 'c2-br3', x: 0.0, y: -1.85, z: -185.0, w: 4.0, h: 0.9, d: 10.5, kind: 'bridge', tint: 'stone' },
+      // Staggered River Parkour Rocks (replacing flat bridge 3)
+      { id: 'c2-br3a', x: -1.8, y: -1.85, z: -180.6, w: 3.4, h: 0.9, d: 3.4, tint: 'stone' },
+      { id: 'c2-br3b', x: 1.8, y: -1.55, z: -185.4, w: 3.4, h: 0.9, d: 3.4, tint: 'cloverpad' },
+      { id: 'c2-br3c', x: -0.6, y: -1.8, z: -190.2, w: 3.4, h: 0.9, d: 3.4, tint: 'stone' },
       { id: 'c2-lp13', x: -2.0, y: -1.95, z: -195.0, w: 3.2, h: 0.5, d: 3.2, tint: 'cloverpad' },
       {
         id: 'c2-m3',
@@ -319,7 +328,10 @@ export const STAGES: Record<StageId, StageDef> = {
       { id: 'c2-lp15', x: -1.8, y: -1.95, z: -226.5, w: 3.2, h: 0.5, d: 3.2, tint: 'lilypad' },
       { id: 'c2-lp16', x: 1.8, y: -1.95, z: -233.0, w: 3.2, h: 0.5, d: 3.2, tint: 'cloverpad' },
       { id: 'c2-lp17', x: -1.2, y: -1.95, z: -239.5, w: 3.2, h: 0.5, d: 3.2, tint: 'lilypad' },
-      { id: 'c2-br4', x: 0.0, y: -1.85, z: -249.0, w: 4.4, h: 0.9, d: 10.5, kind: 'bridge', tint: 'stone' },
+      // Staggered River Parkour Rocks (replacing flat bridge 4)
+      { id: 'c2-br4a', x: 1.6, y: -1.85, z: -244.4, w: 3.4, h: 0.9, d: 3.4, tint: 'stone' },
+      { id: 'c2-br4b', x: -1.8, y: -1.55, z: -249.0, w: 3.4, h: 0.9, d: 3.4, tint: 'lilypad' },
+      { id: 'c2-br4c', x: 1.2, y: -1.85, z: -253.6, w: 3.4, h: 0.9, d: 3.4, tint: 'stone' },
       { id: 'c2-is8', x: 0.0, y: -2.0, z: -259.0, w: 5.4, h: 1.0, d: 6.5, tint: 'grass' },
       { id: 'c2-goal', x: 0.0, y: -1.9, z: -268.0, w: 7.2, h: 1.2, d: 9.0, tint: 'stone' },
     ],
@@ -333,7 +345,7 @@ export const STAGES: Record<StageId, StageDef> = {
       { id: 'c2-hid1', kind: 'hidden', x: -1.8, y: 4.95, z: -48.5, hidden: true },
       { id: 'c2-6', kind: 'wumpa', x: -1.5, y: 0.0, z: -79.5 },
       { id: 'c2-7', kind: 'wood', x: 1.5, y: 0.0, z: -79.5 },
-      { id: 'c2-n1', kind: 'nitro', x: -1.4, y: 0.1, z: -108.5 },
+      { id: 'c2-n1', kind: 'nitro', x: -1.2, y: 0.2, z: -114.2 },
       { id: 'c2-cp2', kind: 'checkpoint', x: 0.0, y: 0.0, z: -119.5 },
       { id: 'c2-sw', kind: 'switch', x: -2.0, y: 0.0, z: -121.5 },
       { id: 'c2-hid2', kind: 'hidden', x: -4.8, y: -0.2, z: -128.0, hidden: true },
@@ -345,46 +357,46 @@ export const STAGES: Record<StageId, StageDef> = {
       { id: 'c2-tnt2', kind: 'tnt', x: -1.8, y: -1.5, z: -174.0 },
       { id: 'c2-8', kind: 'wumpa', x: -1.4, y: -1.5, z: -218.5 },
       { id: 'c2-9', kind: 'wood', x: 1.4, y: -1.5, z: -218.5 },
-      { id: 'c2-n2', kind: 'nitro', x: 1.5, y: -1.4, z: -249.0 },
+      { id: 'c2-n2', kind: 'nitro', x: 1.2, y: -1.4, z: -253.6 },
       { id: 'c2-life2', kind: 'life', x: -1.6, y: -1.5, z: -259.0 },
       { id: 'c2-10', kind: 'wumpa', x: 1.6, y: -1.5, z: -259.0 },
     ],
     enemies: [
       { id: 'c2-e1', kind: 'venusFlytrap', x: 1.8, y: 1.05, z: -21.0, patrolAxis: 'x', patrolRange: 0, speed: 1.45, phase: 0.2 },
-      { id: 'c2-e2', kind: 'piranha', x: 0.0, y: 1.0, z: -38.5, patrolAxis: 'x', patrolRange: 0, speed: 1.55, phase: 0.4 },
+      { id: 'c2-e2', kind: 'piranha', x: 0.0, y: 1.0, z: -36.8, patrolAxis: 'x', patrolRange: 0, speed: 1.55, phase: 0.4 },
       // Bounce pad Venus Flytrap leading up onto c2-lp6 elevated clover overlook!
       { id: 'c2-e3', kind: 'venusFlytrap', x: 0.0, y: -0.82, z: -84.2, patrolAxis: 'x', patrolRange: 0, speed: 1.35, phase: 0.1 },
       { id: 'c2-e4', kind: 'venusFlytrap', x: 0.8, y: -0.85, z: -98.0, patrolAxis: 'x', patrolRange: 0, speed: 1.65, phase: 2.2 },
-      { id: 'c2-e5', kind: 'piranha', x: 0.0, y: -0.9, z: -108.5, patrolAxis: 'x', patrolRange: 0, speed: 1.65, phase: 1.3 },
+      { id: 'c2-e5', kind: 'piranha', x: 0.0, y: -0.9, z: -107.3, patrolAxis: 'x', patrolRange: 0, speed: 1.65, phase: 1.3 },
       // Bounce pad Venus Flytrap leading across Waterfall 2 approach!
       { id: 'c2-e6', kind: 'venusFlytrap', x: 0.0, y: -0.85, z: -138.8, patrolAxis: 'x', patrolRange: 0, speed: 1.45, phase: 0.7 },
       { id: 'c2-e7', kind: 'piranha', x: -0.4, y: -2.35, z: -183.0, patrolAxis: 'x', patrolRange: 0, speed: 1.75, phase: 0.0 },
-      { id: 'c2-e8', kind: 'piranha', x: 0.4, y: -2.35, z: -187.5, patrolAxis: 'x', patrolRange: 0, speed: 1.75, phase: 2.1 },
+      { id: 'c2-e8', kind: 'piranha', x: 0.4, y: -2.35, z: -187.8, patrolAxis: 'x', patrolRange: 0, speed: 1.75, phase: 2.1 },
       { id: 'c2-e9', kind: 'venusFlytrap', x: 0.0, y: -1.75, z: -218.5, patrolAxis: 'x', patrolRange: 0, speed: 1.75, phase: 1.5 },
-      { id: 'c2-e10', kind: 'piranha', x: 0.0, y: -2.35, z: -249.0, patrolAxis: 'x', patrolRange: 0, speed: 1.85, phase: 0.9 },
+      { id: 'c2-e10', kind: 'piranha', x: 0.0, y: -2.35, z: -246.7, patrolAxis: 'x', patrolRange: 0, speed: 1.85, phase: 0.9 },
     ],
     hazards: [],
     fruits: [
       { id: 'c2-f1', x: -1.6, y: 1.9, z: -9.8 },
       { id: 'c2-f2', x: 1.4, y: 1.9, z: -15.2 },
       { id: 'c2-f3', x: -0.8, y: 1.9, z: -20.6 },
-      { id: 'c2-f4', x: 0.0, y: 2.2, z: -38.5 },
+      { id: 'c2-f4', x: 1.6, y: 2.95, z: -39.2 },
       { id: 'c2-f5', x: 0.0, y: 2.95, z: -58.5 },
       { id: 'c2-f6', x: 0.5, y: 0.15, z: -66.0 },
       { id: 'c2-f7', x: 2.2, y: 0.15, z: -72.0 },
       { id: 'c2-f8', x: 0.2, y: 1.15, z: -95.0 },
-      { id: 'c2-f9', x: 0.0, y: 0.45, z: -108.5 },
+      { id: 'c2-f9', x: 1.8, y: 1.2, z: -109.6 },
       { id: 'c2-f10', x: 1.6, y: 0.15, z: -128.0 },
       { id: 'c2-f11', x: -1.2, y: 0.15, z: -134.5 },
       { id: 'c2-f12', x: -2.4, y: -1.35, z: -160.0 },
       { id: 'c2-f13', x: 2.2, y: -1.35, z: -165.5 },
-      { id: 'c2-f14', x: 0.0, y: -1.05, z: -185.0 },
+      { id: 'c2-f14', x: 1.8, y: -0.45, z: -185.4 },
       { id: 'c2-f15', x: -2.0, y: -1.35, z: -195.0 },
       { id: 'c2-f16', x: 2.2, y: -1.35, z: -210.0 },
       { id: 'c2-f17', x: -1.8, y: -1.35, z: -226.5 },
       { id: 'c2-f18', x: 1.8, y: -1.35, z: -233.0 },
       { id: 'c2-f19', x: -1.2, y: -1.35, z: -239.5 },
-      { id: 'c2-f20', x: 0.0, y: -1.05, z: -249.0 },
+      { id: 'c2-f20', x: -1.8, y: -0.45, z: -249.0 },
     ],
     props: [
       { kind: 'palm', x: -13.2, y: 2.1, z: -8, scale: 1.25 },
@@ -465,165 +477,186 @@ export const STAGES: Record<StageId, StageDef> = {
   'ch3-level': {
     id: 'ch3-level',
     chapter: 3,
-    title: 'Volcano Citadel',
-    subtitle: 'Magma Geysers, Winged Bats & 2D Mine Trestle',
+    title: 'Sunset Vista',
+    subtitle: 'Ancient Aztec Temple Ascent · 2D Ruins Parkour & Fiery Sunset Vista',
     theme: 'volcano',
     kind: 'platformer',
     nextStageId: 'ch3-boss',
-    spawn: { x: 0, y: 0, z: 2 },
-    goalX: 54,
-    goalZ: -268,
+    spawn: { x: 0, y: 0, z: 0 },
+    goalX: 412,
+    goalZ: 0,
+    goalY: 38.5,
     cameraZones: [
       {
-        id: 'c3-2d-trestle',
-        xMin: 2,
-        xMax: 50.2,
-        zMin: -106,
-        zMax: -98,
+        id: 'sv-2d-corridor',
+        xMin: -25,
+        xMax: 440,
+        zMin: -10,
+        zMax: 10,
         mode: 'side2d',
-        corridorZ: -102,
-        corridorZHalfWidth: 0.72,
+        corridorZ: 0,
+        corridorZHalfWidth: 0.25,
         dir2d: 1,
       },
     ],
     platforms: [
-      { id: 'c3-p1', x: 0, y: -1, z: -3, w: 7.4, h: 2, d: 14, tint: 'obsidian' },
-      { id: 'c3-p1-sec', x: 6.6, y: 0.8, z: -8, w: 3.4, h: 1.4, d: 4.2, tint: 'gold' },
-      {
-        id: 'c3-m1',
-        x: -3.5,
-        y: -0.3,
-        z: -16,
-        w: 4.4,
-        h: 1.2,
-        d: 4.8,
-        kind: 'moving',
-        moveAxis: 'x',
-        moveAmp: 2.5,
-        moveSpeed: 1.8,
-        tint: 'obsidian',
-      },
-      { id: 'c3-p2', x: -7, y: 0.0, z: -29, w: 7.4, h: 2, d: 13.0, tint: 'obsidian' },
-      { id: 'c3-p2-sec', x: -13.6, y: 1.5, z: -30, w: 3.4, h: 1.4, d: 4.2, tint: 'gold' },
-      { id: 'c3-p3', x: -3.5, y: 0.3, z: -43, w: 4.6, h: 1.2, d: 6.5, kind: 'crumbling', tint: 'stone' },
-      { id: 'c3-p4', x: 0, y: 0.6, z: -56, w: 7.2, h: 2, d: 12.0, tint: 'obsidian' },
-      { id: 'c3-p5', x: 0, y: 0.8, z: -72, w: 5.0, h: 1.6, d: 9.0, tint: 'obsidian' },
-      { id: 'c3-p6', x: 0, y: 1.0, z: -86.5, w: 6.8, h: 2, d: 10.0, tint: 'stone' },
-      // Turn RIGHT (+X) onto 2D Mine Trestle (z = -102)
-      { id: 'c3-turn1', x: 0, y: 1.1, z: -102, w: 8.4, h: 2, d: 10.0, tint: 'stone' },
-      { id: 'c3-2d-1', x: 10.0, y: 1.4, z: -102, w: 7.6, h: 1.8, d: 3.8, tint: 'obsidian' },
-      { id: 'c3-2d-2', x: 19.0, y: 2.0, z: -102, w: 5.4, h: 1.4, d: 3.6, kind: 'bridge', tint: 'wood' },
-      {
-        id: 'c3-2d-mv',
-        x: 28.0,
-        y: 2.3,
-        z: -102,
-        w: 4.8,
-        h: 1.2,
-        d: 3.6,
-        kind: 'moving',
-        moveAxis: 'x',
-        moveAmp: 2.2,
-        moveSpeed: 1.95,
-        tint: 'gold',
-      },
-      { id: 'c3-2d-3', x: 37.5, y: 2.5, z: -102, w: 5.2, h: 1.6, d: 3.6, kind: 'crumbling', tint: 'stone' },
-      { id: 'c3-2d-4', x: 46.5, y: 2.7, z: -102, w: 7.5, h: 2, d: 3.8, tint: 'obsidian' },
-      // Ridge Ascent back -Z (x = 54)
-      { id: 'c3-turn2', x: 54, y: 2.7, z: -106, w: 8.4, h: 2, d: 12.0, tint: 'obsidian' },
-      { id: 'c3-p7', x: 54, y: 2.7, z: -124, w: 7.2, h: 2, d: 15.0, tint: 'obsidian' },
-      { id: 'c3-p8', x: 54, y: 2.8, z: -141, w: 4.8, h: 1.6, d: 9.0, kind: 'crumbling', tint: 'stone' },
-      { id: 'c3-p9', x: 54, y: 2.9, z: -156, w: 7.2, h: 2, d: 14.0, tint: 'obsidian' },
-      { id: 'c3-sw-1', x: 59.6, y: 4.1, z: -170, w: 3.4, h: 1.0, d: 4.2, kind: 'switchBridge', tint: 'gold' },
-      { id: 'c3-sw-2', x: 59.6, y: 4.5, z: -176, w: 3.4, h: 1.0, d: 4.2, kind: 'switchBridge', tint: 'gold' },
-      { id: 'c3-p10-br', x: 54, y: 2.9, z: -172, w: 4.6, h: 1.2, d: 11.0, kind: 'bridge', tint: 'stone' },
-      { id: 'c3-p11', x: 54, y: 3.0, z: -190, w: 7.4, h: 2, d: 16.0, tint: 'obsidian' },
-      { id: 'c3-p11-sec', x: 47.0, y: 4.3, z: -191, w: 3.4, h: 1.4, d: 4.2, tint: 'gold' },
-      {
-        id: 'c3-m2',
-        x: 54,
-        y: 3.1,
-        z: -206,
-        w: 4.6,
-        h: 1.2,
-        d: 4.8,
-        kind: 'moving',
-        moveAxis: 'x',
-        moveAmp: 2.6,
-        moveSpeed: 2.0,
-        tint: 'obsidian',
-      },
-      { id: 'c3-p12', x: 54, y: 3.2, z: -222, w: 7.2, h: 2, d: 16.0, tint: 'obsidian' },
-      { id: 'c3-p13', x: 54, y: 3.3, z: -238, w: 5.0, h: 1.4, d: 8.0, tint: 'stone' },
-      { id: 'c3-p14', x: 54, y: 3.4, z: -251, w: 6.8, h: 2, d: 10.0, tint: 'obsidian' },
-      { id: 'c3-goal', x: 54, y: 3.6, z: -268, w: 8.8, h: 2, d: 14.0, tint: 'stone' },
+      // Section 1: Mossy Sandstone Courtyard Ruins (x = 0..42, y = 0..4.0)
+      { id: 'sv-start', x: 2.0, y: -1.0, z: 0, w: 9.0, h: 2.0, d: 3.8, tint: 'stone' },
+      { id: 'sv-s1-1', x: 9.5, y: 0.0, z: 0, w: 3.8, h: 2.0, d: 3.6, tint: 'stone' },
+      { id: 'sv-s1-2', x: 15.0, y: 1.0, z: 0, w: 4.0, h: 2.0, d: 3.6, tint: 'stone' },
+      { id: 'sv-s1-3', x: 21.0, y: 2.0, z: 0, w: 4.2, h: 2.0, d: 3.6, tint: 'stone' },
+      { id: 'sv-s1-terrace', x: 29.0, y: 2.2, z: 0, w: 8.2, h: 2.0, d: 3.8, tint: 'stone' },
+      { id: 'sv-s1-plat2', x: 38.5, y: 3.0, z: 0, w: 6.8, h: 2.0, d: 3.8, tint: 'stone' },
+
+      // Section 2: Synced Extending Aztec Slabs Set #1 (alternating 0, PI, 0, PI — identical speed 1.25)
+      { id: 'sv-slab1-1', x: 46.0, y: 3.8, z: -1.1, w: 3.4, h: 1.2, d: 3.2, kind: 'moving', moveAxis: 'z', moveAmp: 1.1, moveSpeed: 1.25, movePhase: 0.0, tint: 'stone' },
+      { id: 'sv-slab1-2', x: 51.0, y: 4.4, z: -1.1, w: 3.4, h: 1.2, d: 3.2, kind: 'moving', moveAxis: 'z', moveAmp: 1.1, moveSpeed: 1.25, movePhase: Math.PI, tint: 'stone' },
+      { id: 'sv-slab1-3', x: 56.0, y: 5.0, z: -1.1, w: 3.4, h: 1.2, d: 3.2, kind: 'moving', moveAxis: 'z', moveAmp: 1.1, moveSpeed: 1.25, movePhase: 0.0, tint: 'stone' },
+      { id: 'sv-slab1-4', x: 61.0, y: 5.6, z: -1.1, w: 3.4, h: 1.2, d: 3.2, kind: 'moving', moveAxis: 'z', moveAmp: 1.1, moveSpeed: 1.25, movePhase: Math.PI, tint: 'stone' },
+      { id: 'sv-s2-rest', x: 68.0, y: 6.0, z: 0, w: 7.2, h: 2.0, d: 3.8, tint: 'stone' },
+
+      // Section 3: Floating Octagonal Brazier Bowls #1 & Horizontal Slider (x = 74..134)
+      { id: 'sv-bowl-1', x: 76.2, y: 7.0, z: 0, w: 4.1, h: 0.75, d: 4.1, tint: 'stone' },
+      { id: 'sv-bowl-2', x: 82.8, y: 7.9, z: 0, w: 4.1, h: 0.75, d: 4.1, tint: 'stone' },
+      { id: 'sv-fire-rest1', x: 90.5, y: 7.0, z: 0, w: 6.0, h: 2.0, d: 3.8, tint: 'stone' },
+      { id: 'sv-bowl-3', x: 98.2, y: 8.1, z: 0, w: 4.1, h: 0.75, d: 4.1, tint: 'stone' },
+      { id: 'sv-bowl-4', x: 105.4, y: 8.9, z: 0, w: 4.1, h: 0.75, d: 4.1, tint: 'stone' },
+      { id: 'sv-s3-land', x: 114.5, y: 8.0, z: 0, w: 7.8, h: 2.0, d: 3.8, tint: 'stone' },
+      { id: 'sv-s3-h1', x: 123.5, y: 8.6, z: 0, w: 4.2, h: 1.2, d: 3.4, kind: 'moving', moveAxis: 'x', moveAmp: 2.1, moveSpeed: 1.55, tint: 'stone' },
+      { id: 'sv-s3-step', x: 131.5, y: 9.2, z: 0, w: 5.6, h: 2.0, d: 3.8, tint: 'stone' },
+
+      // Section 4: Octagonal Floating Pillars & Double Elevator Climb -> Checkpoint 1 (x = 138..195)
+      { id: 'sv-oct-1', x: 138.5, y: 10.0, z: 0, w: 4.0, h: 2.0, d: 4.0, tint: 'stone' },
+      { id: 'sv-oct-2', x: 145.0, y: 10.9, z: 0, w: 4.0, h: 2.0, d: 4.0, tint: 'stone' },
+      { id: 'sv-oct-3', x: 151.5, y: 11.8, z: 0, w: 4.0, h: 2.0, d: 4.0, tint: 'stone' },
+      { id: 'sv-oct-4', x: 158.0, y: 12.6, z: 0, w: 4.2, h: 2.0, d: 4.2, tint: 'stone' },
+      { id: 'sv-lift-1', x: 165.0, y: 14.4, z: 0, w: 4.0, h: 1.0, d: 3.4, kind: 'moving', moveAxis: 'y', moveAmp: 2.0, moveSpeed: 1.2, tint: 'stone' },
+      { id: 'sv-s4-mid', x: 173.0, y: 15.6, z: 0, w: 7.4, h: 2.0, d: 3.8, tint: 'stone' },
+      { id: 'sv-lift-2', x: 181.0, y: 17.4, z: 0, w: 4.0, h: 1.0, d: 3.4, kind: 'moving', moveAxis: 'y', moveAmp: 2.2, moveSpeed: 1.22, movePhase: 1.6, tint: 'stone' },
+      { id: 'sv-cp1-plat', x: 190.5, y: 18.8, z: 0, w: 8.2, h: 2.0, d: 3.8, tint: 'stone' },
+
+      // Section 5: Crumbling Valley Stepping Stones & Twin Fire Bridge -> Checkpoint 2 (x = 199..260)
+      { id: 'sv-cr-1', x: 199.5, y: 19.2, z: 0, w: 3.2, h: 1.2, d: 3.2, kind: 'crumbling', tint: 'stone' },
+      { id: 'sv-cr-2', x: 204.5, y: 19.8, z: 0, w: 3.2, h: 1.2, d: 3.2, kind: 'crumbling', tint: 'stone' },
+      { id: 'sv-cr-3', x: 209.5, y: 20.4, z: 0, w: 3.2, h: 1.2, d: 3.2, kind: 'crumbling', tint: 'stone' },
+      { id: 'sv-s5-pil', x: 216.0, y: 20.8, z: 0, w: 6.2, h: 2.0, d: 3.8, tint: 'stone' },
+      { id: 'sv-bowl-5', x: 224.0, y: 21.8, z: 0, w: 4.1, h: 0.75, d: 4.1, tint: 'stone' },
+      { id: 'sv-bowl-6', x: 231.0, y: 22.3, z: 0, w: 4.1, h: 0.75, d: 4.1, tint: 'stone' },
+      { id: 'sv-oct-5', x: 238.0, y: 22.0, z: 0, w: 4.0, h: 2.0, d: 4.0, tint: 'stone' },
+      { id: 'sv-s5-h2', x: 245.5, y: 22.6, z: 0, w: 4.2, h: 1.2, d: 3.4, kind: 'moving', moveAxis: 'x', moveAmp: 2.2, moveSpeed: 1.6, tint: 'stone' },
+      { id: 'sv-cp2-plat', x: 255.0, y: 23.4, z: 0, w: 8.4, h: 2.0, d: 3.8, tint: 'stone' },
+
+      // Section 6: Synced Extending Slabs Set #2 (smooth wave 0, 0.75, 1.5, 2.25 — identical speed 1.25) & High Battlements -> Checkpoint 3
+      { id: 'sv-slab2-1', x: 265.0, y: 24.0, z: -1.1, w: 3.4, h: 1.2, d: 3.2, kind: 'moving', moveAxis: 'z', moveAmp: 1.1, moveSpeed: 1.25, movePhase: 0.0, tint: 'stone' },
+      { id: 'sv-slab2-2', x: 270.0, y: 24.6, z: -1.1, w: 3.4, h: 1.2, d: 3.2, kind: 'moving', moveAxis: 'z', moveAmp: 1.1, moveSpeed: 1.25, movePhase: 0.75, tint: 'stone' },
+      { id: 'sv-slab2-3', x: 275.0, y: 25.2, z: -1.1, w: 3.4, h: 1.2, d: 3.2, kind: 'moving', moveAxis: 'z', moveAmp: 1.1, moveSpeed: 1.25, movePhase: 1.5, tint: 'stone' },
+      { id: 'sv-slab2-4', x: 280.0, y: 25.8, z: -1.1, w: 3.4, h: 1.2, d: 3.2, kind: 'moving', moveAxis: 'z', moveAmp: 1.1, moveSpeed: 1.25, movePhase: 2.25, tint: 'stone' },
+      { id: 'sv-s6-t1', x: 288.0, y: 26.2, z: 0, w: 7.4, h: 2.0, d: 3.8, tint: 'stone' },
+      { id: 'sv-s6-high', x: 296.0, y: 28.6, z: 0, w: 5.6, h: 2.0, d: 3.8, tint: 'stone' },
+      { id: 'sv-cr-4', x: 303.0, y: 29.2, z: 0, w: 3.2, h: 1.2, d: 3.2, kind: 'crumbling', tint: 'stone' },
+      { id: 'sv-cr-5', x: 308.0, y: 29.8, z: 0, w: 3.2, h: 1.2, d: 3.2, kind: 'crumbling', tint: 'stone' },
+      { id: 'sv-oct-6', x: 314.0, y: 30.4, z: 0, w: 4.2, h: 2.0, d: 4.2, tint: 'stone' },
+      { id: 'sv-lift-3', x: 321.5, y: 31.8, z: 0, w: 4.0, h: 1.0, d: 3.4, kind: 'moving', moveAxis: 'y', moveAmp: 2.0, moveSpeed: 1.25, tint: 'stone' },
+      { id: 'sv-cp3-plat', x: 330.5, y: 33.0, z: 0, w: 8.4, h: 2.0, d: 3.8, tint: 'stone' },
+
+      // Section 7: Summit Fire Dash, Octagonal Crown Pillars & Goal Temple (x = 338..418)
+      { id: 'sv-s7-step1', x: 340.0, y: 33.8, z: 0, w: 5.4, h: 2.0, d: 3.8, tint: 'stone' },
+      { id: 'sv-bowl-7', x: 347.0, y: 34.9, z: 0, w: 3.6, h: 0.75, d: 3.6, tint: 'stone' },
+      { id: 'sv-bowl-8', x: 352.5, y: 35.4, z: 0, w: 3.6, h: 0.75, d: 3.6, tint: 'stone' },
+      { id: 'sv-bowl-9', x: 358.0, y: 35.8, z: 0, w: 3.6, h: 0.75, d: 3.6, tint: 'stone' },
+      { id: 'sv-oct-7', x: 364.0, y: 35.4, z: 0, w: 4.2, h: 2.0, d: 4.2, tint: 'stone' },
+      { id: 'sv-oct-8', x: 371.0, y: 36.2, z: 0, w: 4.2, h: 2.0, d: 4.2, tint: 'stone' },
+      { id: 'sv-s7-h3', x: 379.0, y: 37.0, z: 0, w: 4.4, h: 1.2, d: 3.4, kind: 'moving', moveAxis: 'x', moveAmp: 2.2, moveSpeed: 1.6, tint: 'stone' },
+      { id: 'sv-s7-bridge', x: 389.0, y: 37.6, z: 0, w: 8.0, h: 2.0, d: 3.8, tint: 'stone' },
+      { id: 'sv-s7-stair', x: 399.0, y: 38.2, z: 0, w: 6.8, h: 2.0, d: 3.8, tint: 'stone' },
+      { id: 'sv-goal-plat', x: 412.0, y: 38.5, z: 0, w: 11.0, h: 2.0, d: 6.0, tint: 'stone' },
     ],
     crates: [
-      { id: 'c3-1', kind: 'wood', x: -1.3, y: 0, z: -3 },
-      { id: 'c3-2', kind: 'wumpa', x: 0, y: 0, z: -3 },
-      { id: 'c3-3', kind: 'tnt', x: 1.3, y: 0, z: -3 },
-      { id: 'c3-hid-1', kind: 'hidden', x: 6.6, y: 1.5, z: -8, hidden: true },
-      { id: 'c3-cp1', kind: 'checkpoint', x: -7, y: 1.0, z: -26 },
-      { id: 'c3-n1', kind: 'nitro', x: -4.8, y: 1.0, z: -31 },
-      { id: 'c3-hid-2', kind: 'hidden', x: -13.6, y: 2.2, z: -30, hidden: true },
-      { id: 'c3-4', kind: 'wumpa', x: 0, y: 1.6, z: -56 },
-      { id: 'c3-5', kind: 'life', x: 0, y: 2.7, z: -56 },
-      { id: 'c3-2d-c1', kind: 'bounce', x: 10.0, y: 2.3, z: -102 },
-      { id: 'c3-hid-3', kind: 'hidden', x: 10.0, y: 5.7, z: -102, hidden: true },
-      { id: 'c3-2d-c2', kind: 'wumpa', x: 19.0, y: 2.7, z: -102 },
-      { id: 'c3-2d-c3', kind: 'mask', x: 45.5, y: 3.7, z: -102 },
-      { id: 'c3-cp2', kind: 'checkpoint', x: 54, y: 3.7, z: -108 },
-      { id: 'c3-sw', kind: 'switch', x: 56.2, y: 3.9, z: -161 },
-      { id: 'c3-hid-4', kind: 'hidden', x: 59.6, y: 5.0, z: -176, hidden: true },
-      { id: 'c3-cp3', kind: 'checkpoint', x: 54, y: 4.0, z: -185 },
-      { id: 'c3-iron1', kind: 'iron', x: 51.8, y: 4.0, z: -191 },
-      { id: 'c3-6', kind: 'wumpa', x: 51.8, y: 5.1, z: -191 },
-      { id: 'c3-hid-5', kind: 'hidden', x: 47.0, y: 5.0, z: -191, hidden: true },
-      { id: 'c3-7', kind: 'tnt', x: 54, y: 4.2, z: -222 },
-      { id: 'c3-8', kind: 'life', x: 56.0, y: 4.4, z: -251 },
+      // Section 1
+      { id: 'c3-w1', kind: 'wood', x: 9.5, y: 1.1, z: 0 },
+      { id: 'c3-q1', kind: 'wumpa', x: 15.0, y: 2.1, z: 0 },
+      { id: 'c3-b1', kind: 'bounce', x: 21.0, y: 3.1, z: 0 },
+      { id: 'c3-w2', kind: 'wood', x: 27.5, y: 3.3, z: 0 },
+      { id: 'c3-w3', kind: 'wumpa', x: 30.8, y: 3.3, z: 0 },
+
+      // Section 2 & 3
+      { id: 'c3-b2', kind: 'bounce', x: 68.0, y: 7.1, z: 0 },
+      { id: 'c3-life1', kind: 'life', x: 68.0, y: 10.5, z: 0 },
+      { id: 'c3-w4', kind: 'wood', x: 90.5, y: 8.1, z: 0 },
+      { id: 'c3-aku1', kind: 'mask', x: 114.5, y: 9.1, z: 0 },
+      { id: 'c3-tnt1', kind: 'tnt', x: 131.5, y: 10.3, z: 0 },
+
+      // Section 4 (Checkpoint 1)
+      { id: 'c3-q2', kind: 'wumpa', x: 171.5, y: 16.7, z: 0 },
+      { id: 'c3-w5', kind: 'wood', x: 174.5, y: 16.7, z: 0 },
+      { id: 'c3-cp1', kind: 'checkpoint', x: 190.5, y: 19.9, z: 0 },
+
+      // Section 5 (Checkpoint 2)
+      { id: 'c3-nitro1', kind: 'nitro', x: 216.0, y: 21.9, z: 0 },
+      { id: 'c3-life2', kind: 'life', x: 238.0, y: 23.1, z: 0 },
+      { id: 'c3-cp2', kind: 'checkpoint', x: 255.0, y: 24.5, z: 0 },
+
+      // Section 6 (Checkpoint 3)
+      { id: 'c3-b3', kind: 'bounce', x: 289.2, y: 27.3, z: 0 },
+      { id: 'c3-w6', kind: 'wood', x: 296.0, y: 29.7, z: 0 },
+      { id: 'c3-q3', kind: 'wumpa', x: 314.0, y: 31.5, z: 0 },
+      { id: 'c3-cp3', kind: 'checkpoint', x: 330.5, y: 34.1, z: 0 },
+
+      // Section 7
+      { id: 'c3-tnt2', kind: 'tnt', x: 340.0, y: 34.9, z: 0 },
+      { id: 'c3-w7', kind: 'wood', x: 389.0, y: 38.7, z: 0 },
+      { id: 'c3-w8', kind: 'wood', x: 399.0, y: 39.3, z: 0 },
     ],
     enemies: [
-      { id: 'c3-e1', kind: 'magmaBat', x: -7, y: 1.3, z: -29, patrolAxis: 'x', patrolRange: 2.6, speed: 3.3 },
-      { id: 'c3-e2', kind: 'urchin', x: 0, y: 1.6, z: -56, patrolAxis: 'x', patrolRange: 2.4, speed: 3.1 },
-      { id: 'c3-e3', kind: 'magmaBat', x: 54, y: 4.0, z: -124, patrolAxis: 'x', patrolRange: 2.6, speed: 3.6 },
-      { id: 'c3-e4', kind: 'urchin', x: 54, y: 3.9, z: -156, patrolAxis: 'x', patrolRange: 2.5, speed: 3.4 },
-      { id: 'c3-e5', kind: 'magmaBat', x: 54, y: 4.5, z: -222, patrolAxis: 'x', patrolRange: 2.7, speed: 3.9 },
-      { id: 'c3-e6', kind: 'urchin', x: 54, y: 4.4, z: -251, patrolAxis: 'x', patrolRange: 2.4, speed: 3.6 },
+      { id: 'c3-e1', kind: 'lizard', x: 29.0, y: 3.2, z: 0, patrolAxis: 'x', patrolRange: 2.6, speed: 2.3 },
+      { id: 'c3-e2', kind: 'lizard', x: 114.5, y: 9.0, z: 0, patrolAxis: 'x', patrolRange: 2.5, speed: 2.4 },
+      { id: 'c3-e3', kind: 'magmaBat', x: 148.0, y: 14.0, z: 0, patrolAxis: 'x', patrolRange: 2.2, speed: 2.7 },
+      { id: 'c3-e4', kind: 'lizard', x: 173.0, y: 16.6, z: 0, patrolAxis: 'x', patrolRange: 2.4, speed: 2.4 },
+      { id: 'c3-e5', kind: 'magmaBat', x: 215.5, y: 23.2, z: 0, patrolAxis: 'x', patrolRange: 2.2, speed: 2.8 },
+      { id: 'c3-e6', kind: 'lizard', x: 288.0, y: 27.2, z: 0, patrolAxis: 'x', patrolRange: 2.2, speed: 2.5 },
+      { id: 'c3-e7', kind: 'magmaBat', x: 305.5, y: 31.8, z: 0, patrolAxis: 'x', patrolRange: 2.2, speed: 2.9 },
+      { id: 'c3-e8', kind: 'lizard', x: 389.0, y: 38.6, z: 0, patrolAxis: 'x', patrolRange: 2.6, speed: 2.6 },
     ],
     hazards: [
-      { id: 'c3-h1', kind: 'lavaGeyser', x: 0, y: 1.6, z: -58, speed: 2.2, phase: 0.2 },
-      { id: 'c3-h2', kind: 'crusher', x: 11, y: 2.3, z: -102, speed: 2.4, phase: 0.4 },
-      { id: 'c3-h3', kind: 'lavaGeyser', x: 54, y: 3.7, z: -126, speed: 2.4, phase: 1.0 },
-      { id: 'c3-h4', kind: 'crusher', x: 54, y: 4.0, z: -190, speed: 2.5, phase: 0.5 },
-      { id: 'c3-h5', kind: 'lavaGeyser', x: 54, y: 4.2, z: -224, speed: 2.6, phase: 1.5 },
+      // Section 3: Compact narrow 2D pixel flame burners directly centered on floating octagonal brazier dishes
+      { id: 'sv-fire-1', kind: 'fireHazard', x: 76.2, y: 7.38, z: 0, length: 1.25, speed: 1.05, phase: 0.0 },
+      { id: 'sv-fire-2', kind: 'fireHazard', x: 82.8, y: 8.28, z: 0, length: 1.25, speed: 1.05, phase: Math.PI },
+      { id: 'sv-fire-3', kind: 'fireHazard', x: 98.2, y: 8.48, z: 0, length: 1.25, speed: 1.08, phase: 0.5 },
+      { id: 'sv-fire-4', kind: 'fireHazard', x: 105.4, y: 9.28, z: 0, length: 1.25, speed: 1.08, phase: 0.5 + Math.PI },
+      // Section 5: Paired floating brazier bowls
+      { id: 'sv-fire-5', kind: 'fireHazard', x: 224.0, y: 22.18, z: 0, length: 1.25, speed: 1.12, phase: 0.3 },
+      { id: 'sv-fire-6', kind: 'fireHazard', x: 231.0, y: 22.68, z: 0, length: 1.25, speed: 1.12, phase: 0.3 + Math.PI },
+      // Section 7: Summit brazier trio (middle dish sv-bowl-8 intentionally unlit as a safe breather)
+      { id: 'sv-fire-7', kind: 'fireHazard', x: 347.0, y: 35.28, z: 0, length: 1.25, speed: 1.14, phase: 0.0 },
+      { id: 'sv-fire-8', kind: 'fireHazard', x: 358.0, y: 36.18, z: 0, length: 1.25, speed: 1.14, phase: Math.PI },
     ],
     fruits: [
-      { id: 'c3-f1', x: 0, y: 0.1, z: -0.5 },
-      { id: 'c3-f2', x: -3.5, y: 1.1, z: -43 },
-      { id: 'c3-f3', x: 19, y: 3.0, z: -102 },
-      { id: 'c3-f4', x: 54, y: 3.8, z: -172 },
-      { id: 'c3-f5', x: 54, y: 4.3, z: -206 },
-      { id: 'c3-f6', x: 54, y: 4.4, z: -238 },
+      { id: 'c3-f1', x: 9.5, y: 1.2, z: 0 },
+      { id: 'c3-f2', x: 15.0, y: 2.2, z: 0 },
+      { id: 'c3-f3', x: 21.0, y: 3.2, z: 0 },
+      { id: 'c3-f4', x: 38.5, y: 4.2, z: 0 },
+      { id: 'c3-f5', x: 46.0, y: 5.0, z: 0 },
+      { id: 'c3-f6', x: 51.0, y: 5.6, z: 0 },
+      { id: 'c3-f7', x: 56.0, y: 6.2, z: 0 },
+      { id: 'c3-f8', x: 61.0, y: 6.8, z: 0 },
+      { id: 'c3-f9', x: 76.2, y: 10.65, z: 0 },
+      { id: 'c3-f10', x: 90.5, y: 8.6, z: 0 },
+      { id: 'c3-f11', x: 105.4, y: 12.45, z: 0 },
+      { id: 'c3-f12', x: 138.5, y: 11.4, z: 0 },
+      { id: 'c3-f13', x: 145.0, y: 12.3, z: 0 },
+      { id: 'c3-f14', x: 151.5, y: 13.2, z: 0 },
+      { id: 'c3-f15', x: 199.5, y: 20.6, z: 0 },
+      { id: 'c3-f16', x: 204.5, y: 21.2, z: 0 },
+      { id: 'c3-f17', x: 209.5, y: 21.8, z: 0 },
+      { id: 'c3-f18', x: 265.0, y: 25.4, z: 0 },
+      { id: 'c3-f19', x: 270.0, y: 26.0, z: 0 },
+      { id: 'c3-f20', x: 275.0, y: 26.6, z: 0 },
+      { id: 'c3-f21', x: 364.0, y: 36.8, z: 0 },
+      { id: 'c3-f22', x: 371.0, y: 37.6, z: 0 },
+      { id: 'c3-f23', x: 399.0, y: 39.8, z: 0 },
     ],
-    props: [
-      { kind: 'rock', x: -8.6, y: -1.6, z: -3, scale: 1.3 },
-      { kind: 'crystal', x: -8.6, y: -0.6, z: -3, scale: 1.2 },
-      { kind: 'rock', x: 8.6, y: -1.6, z: -3, scale: 1.3 },
-      { kind: 'crystal', x: 8.6, y: -0.6, z: -3, scale: 1.2 },
-      { kind: 'rock', x: -16.8, y: -0.6, z: -26, scale: 1.35 },
-      { kind: 'crystal', x: -16.8, y: 0.4, z: -26, scale: 1.4 },
-      { kind: 'arch', x: 0, y: 1.6, z: -52 },
-      { kind: 'rock', x: 24, y: 1.2, z: -109.5, scale: 1.5 },
-      { kind: 'crystal', x: 24, y: 2.3, z: -109.5, scale: 1.5 },
-      { kind: 'torch', x: 50.6, y: 4.0, z: -187 },
-      { kind: 'torch', x: 57.4, y: 4.0, z: -187 },
-      { kind: 'arch', x: 54, y: 4.6, z: -262 },
-    ],
-    bonusTokens: [
-      { id: 'tok-c3-1', kind: 'brio', x: -7.0, y: 1.7, z: -29 },
-      { id: 'tok-c3-2', kind: 'brio', x: 28.0, y: 3.6, z: -102 },
-      { id: 'tok-c3-3', kind: 'brio', x: 54.0, y: 4.7, z: -190 },
-    ],
+    props: [],
+    bonusTokens: [],
   },
 
   'ch3-boss': {
@@ -1311,103 +1344,103 @@ export const STAGES: Record<StageId, StageDef> = {
     ],
     platforms: [
       // Section 1 (00:04-00:10): Start Alcove & 3 Wet Stone Steps
-      { id: 'sa-start', x: 2.0, y: -1.0, z: 0, w: 8.6, h: 2.0, d: 3.4, tint: 'stone' },
-      { id: 'sa-s1-step1', x: 8.6, y: 0.0, z: 0, w: 3.0, h: 2.0, d: 3.0, tint: 'stone' },
-      { id: 'sa-s1-step2', x: 12.4, y: 1.0, z: 0, w: 3.0, h: 2.0, d: 3.0, tint: 'stone' },
-      { id: 'sa-s1-step3', x: 16.2, y: 2.0, z: 0, w: 3.6, h: 2.0, d: 3.2, tint: 'stone' },
+      { id: 'sa-start', x: 2.0, y: -1.0, z: 0, w: 9.0, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-s1-step1', x: 8.6, y: 0.0, z: 0, w: 3.5, h: 2.0, d: 3.2, tint: 'stone' },
+      { id: 'sa-s1-step2', x: 12.4, y: 1.0, z: 0, w: 3.5, h: 2.0, d: 3.2, tint: 'stone' },
+      { id: 'sa-s1-step3', x: 16.2, y: 2.0, z: 0, w: 4.0, h: 2.0, d: 3.2, tint: 'stone' },
 
       // Section 2 (00:11-00:19): First Retracting Red Stair + Lab Assistant #1 + Steel Lift #1
-      { id: 'sa-rst1-1', x: 20.6, y: 3.2, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.65, movePhase: 0.0, tint: 'redStair' },
-      { id: 'sa-rst1-2', x: 23.4, y: 4.0, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.65, movePhase: 0.45, tint: 'redStair' },
-      { id: 'sa-rst1-3', x: 26.2, y: 4.8, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.65, movePhase: 0.9, tint: 'redStair' },
-      { id: 'sa-lab1-plat', x: 31.4, y: 4.4, z: 0, w: 6.2, h: 2.0, d: 3.4, tint: 'stone' },
-      { id: 'sa-lift1', x: 37.6, y: 7.4, z: 0, w: 3.4, h: 0.9, d: 3.0, kind: 'moving', moveAxis: 'y', moveAmp: 2.3, moveSpeed: 1.55, movePhase: 0.0, tint: 'steel' },
+      { id: 'sa-rst1-1', x: 20.6, y: 3.1, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.15, movePhase: 0.0, tint: 'redStair' },
+      { id: 'sa-rst1-2', x: 23.4, y: 3.9, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.15, movePhase: 0.35, tint: 'redStair' },
+      { id: 'sa-rst1-3', x: 26.2, y: 4.7, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.15, movePhase: 0.7, tint: 'redStair' },
+      { id: 'sa-lab1-plat', x: 31.4, y: 4.4, z: 0, w: 6.8, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-lift1', x: 37.6, y: 7.2, z: 0, w: 4.0, h: 0.9, d: 3.2, kind: 'moving', moveAxis: 'y', moveAmp: 2.0, moveSpeed: 1.15, movePhase: 0.0, tint: 'steel' },
 
       // Section 3 (00:19-00:34): Upper Red Stair #2 + ? Crate + 2 Sliding Spike Rollers + Steel Lift #2
-      { id: 'sa-s3-land', x: 42.6, y: 9.0, z: 0, w: 4.2, h: 2.0, d: 3.2, tint: 'stone' },
-      { id: 'sa-rst2-1', x: 47.0, y: 10.3, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.7, movePhase: 0.0, tint: 'redStair' },
-      { id: 'sa-rst2-2', x: 49.8, y: 11.1, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.7, movePhase: 0.4, tint: 'redStair' },
-      { id: 'sa-rst2-3', x: 52.6, y: 11.9, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.7, movePhase: 0.8, tint: 'redStair' },
-      { id: 'sa-rst2-4', x: 55.4, y: 12.7, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.7, movePhase: 1.2, tint: 'redStair' },
-      { id: 'sa-roller-plat1', x: 62.6, y: 12.3, z: 0, w: 10.4, h: 2.0, d: 3.4, tint: 'stone' },
-      { id: 'sa-lift2', x: 70.6, y: 15.2, z: 0, w: 3.4, h: 0.9, d: 3.0, kind: 'moving', moveAxis: 'y', moveAmp: 2.1, moveSpeed: 1.6, movePhase: 1.2, tint: 'steel' },
+      { id: 'sa-s3-land', x: 42.6, y: 9.0, z: 0, w: 4.8, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-rst2-1', x: 47.0, y: 10.2, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.18, movePhase: 0.0, tint: 'redStair' },
+      { id: 'sa-rst2-2', x: 49.8, y: 11.0, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.18, movePhase: 0.35, tint: 'redStair' },
+      { id: 'sa-rst2-3', x: 52.6, y: 11.8, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.18, movePhase: 0.7, tint: 'redStair' },
+      { id: 'sa-rst2-4', x: 55.4, y: 12.6, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.18, movePhase: 1.05, tint: 'redStair' },
+      { id: 'sa-roller-plat1', x: 62.6, y: 12.3, z: 0, w: 10.8, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-lift2', x: 70.6, y: 15.0, z: 0, w: 4.0, h: 0.9, d: 3.2, kind: 'moving', moveAxis: 'y', moveAmp: 1.85, moveSpeed: 1.18, movePhase: 1.0, tint: 'steel' },
 
       // Section 4 (00:35-00:51): Twin Spike Stair + Lab Assistant #2 + Steel Lift #3
-      { id: 'sa-s4-p1', x: 76.6, y: 16.6, z: 0, w: 6.2, h: 2.0, d: 3.2, tint: 'stone' },
-      { id: 'sa-rst3-1', x: 82.0, y: 17.9, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.75, movePhase: 0.2, tint: 'redStair' },
-      { id: 'sa-rst3-2', x: 84.8, y: 18.7, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.75, movePhase: 0.65, tint: 'redStair' },
-      { id: 'sa-rst3-3', x: 87.6, y: 19.5, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.75, movePhase: 1.1, tint: 'redStair' },
-      { id: 'sa-lab2-plat', x: 93.4, y: 19.1, z: 0, w: 6.8, h: 2.0, d: 3.4, tint: 'stone' },
-      { id: 'sa-lift3', x: 99.6, y: 22.0, z: 0, w: 3.4, h: 0.9, d: 3.0, kind: 'moving', moveAxis: 'y', moveAmp: 2.1, moveSpeed: 1.65, movePhase: 0.4, tint: 'steel' },
+      { id: 'sa-s4-p1', x: 76.6, y: 16.6, z: 0, w: 6.6, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-rst3-1', x: 82.0, y: 17.8, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.2, movePhase: 0.2, tint: 'redStair' },
+      { id: 'sa-rst3-2', x: 84.8, y: 18.6, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.2, movePhase: 0.55, tint: 'redStair' },
+      { id: 'sa-rst3-3', x: 87.6, y: 19.4, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.2, movePhase: 0.9, tint: 'redStair' },
+      { id: 'sa-lab2-plat', x: 93.4, y: 19.1, z: 0, w: 7.2, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-lift3', x: 99.6, y: 21.8, z: 0, w: 4.0, h: 0.9, d: 3.2, kind: 'moving', moveAxis: 'y', moveAmp: 1.85, moveSpeed: 1.2, movePhase: 0.4, tint: 'steel' },
 
       // Section 5 (00:52-01:25): 3 Retracting Wood Blocks + Condor #1 + Checkpoint #1 + 5 Crumbling Steps + Condor #2
-      { id: 'sa-s5-p0', x: 104.2, y: 23.4, z: 0, w: 3.6, h: 2.0, d: 3.2, tint: 'stone' },
-      { id: 'sa-rw1', x: 108.8, y: 24.3, z: -1.4, w: 2.8, h: 1.1, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.75, movePhase: 0.0, tint: 'wood' },
-      { id: 'sa-rw2', x: 113.2, y: 24.7, z: -1.4, w: 2.8, h: 1.1, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.75, movePhase: 1.4, tint: 'wood' },
-      { id: 'sa-rw3', x: 117.6, y: 25.1, z: -1.4, w: 2.8, h: 1.1, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.75, movePhase: 2.8, tint: 'wood' },
-      { id: 'sa-cp1-plat', x: 123.6, y: 24.6, z: 0, w: 6.4, h: 2.0, d: 3.4, tint: 'stone' },
-      { id: 'sa-cr1', x: 129.0, y: 25.2, z: 0, w: 2.6, h: 1.2, d: 3.0, kind: 'crumbling', tint: 'wood' },
-      { id: 'sa-cr2', x: 132.8, y: 25.6, z: 0, w: 2.5, h: 1.2, d: 3.0, kind: 'crumbling', tint: 'stone' },
-      { id: 'sa-cr3', x: 136.6, y: 26.0, z: 0, w: 2.5, h: 1.2, d: 3.0, kind: 'crumbling', tint: 'stone' },
-      { id: 'sa-cr4', x: 140.4, y: 26.4, z: 0, w: 2.5, h: 1.2, d: 3.0, kind: 'crumbling', tint: 'stone' },
-      { id: 'sa-cr5', x: 144.2, y: 26.8, z: 0, w: 2.5, h: 1.2, d: 3.0, kind: 'crumbling', tint: 'stone' },
-      { id: 'sa-s5-terrace', x: 149.4, y: 26.4, z: 0, w: 5.2, h: 2.0, d: 3.4, tint: 'stone' },
-      { id: 'sa-s5-arch1', x: 155.2, y: 26.4, z: 0, w: 3.6, h: 2.0, d: 3.2, tint: 'stone' },
-      { id: 'sa-s5-arch2', x: 161.2, y: 26.4, z: 0, w: 5.4, h: 2.0, d: 3.2, tint: 'stone' },
+      { id: 'sa-s5-p0', x: 104.2, y: 23.4, z: 0, w: 4.2, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-rw1', x: 108.8, y: 24.2, z: -1.15, w: 3.2, h: 1.1, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.22, movePhase: 0.0, tint: 'wood' },
+      { id: 'sa-rw2', x: 113.2, y: 24.6, z: -1.15, w: 3.2, h: 1.1, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.22, movePhase: 0.9, tint: 'wood' },
+      { id: 'sa-rw3', x: 117.6, y: 25.0, z: -1.15, w: 3.2, h: 1.1, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.22, movePhase: 1.8, tint: 'wood' },
+      { id: 'sa-cp1-plat', x: 123.6, y: 24.6, z: 0, w: 6.8, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-cr1', x: 129.0, y: 25.2, z: 0, w: 3.1, h: 1.2, d: 3.1, kind: 'crumbling', tint: 'wood' },
+      { id: 'sa-cr2', x: 132.8, y: 25.6, z: 0, w: 3.1, h: 1.2, d: 3.1, kind: 'crumbling', tint: 'stone' },
+      { id: 'sa-cr3', x: 136.6, y: 26.0, z: 0, w: 3.1, h: 1.2, d: 3.1, kind: 'crumbling', tint: 'stone' },
+      { id: 'sa-cr4', x: 140.4, y: 26.4, z: 0, w: 3.1, h: 1.2, d: 3.1, kind: 'crumbling', tint: 'stone' },
+      { id: 'sa-cr5', x: 144.2, y: 26.8, z: 0, w: 3.1, h: 1.2, d: 3.1, kind: 'crumbling', tint: 'stone' },
+      { id: 'sa-s5-terrace', x: 149.4, y: 26.4, z: 0, w: 5.6, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-s5-arch1', x: 155.2, y: 26.4, z: 0, w: 4.2, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-s5-arch2', x: 161.2, y: 26.4, z: 0, w: 5.8, h: 2.0, d: 3.4, tint: 'stone' },
 
       // Section 6 (01:26-02:08): Alternating Plungers + Lab Assistant #3 + Aku Aku + 6 Retracting Wood Ledges + Condors #3 & #4 + Checkpoint #2
-      { id: 'sa-s6-m1', x: 166.8, y: 27.3, z: 0, w: 2.8, h: 1.1, d: 3.0, kind: 'moving', moveAxis: 'y', moveAmp: 0.9, moveSpeed: 2.0, movePhase: 0.0, tint: 'wood' },
-      { id: 'sa-s6-m2', x: 171.2, y: 27.7, z: 0, w: 2.8, h: 1.1, d: 3.0, kind: 'moving', moveAxis: 'y', moveAmp: 0.9, moveSpeed: 2.0, movePhase: Math.PI, tint: 'stone' },
-      { id: 'sa-lab3-plat', x: 178.4, y: 26.8, z: 0, w: 8.4, h: 2.0, d: 3.4, tint: 'stone' },
-      { id: 'sa-rw4', x: 185.4, y: 28.0, z: -1.4, w: 2.6, h: 1.1, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.85, movePhase: 0.0, tint: 'wood' },
-      { id: 'sa-rw5', x: 189.4, y: 28.3, z: -1.4, w: 2.6, h: 1.1, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.85, movePhase: 1.3, tint: 'wood' },
-      { id: 'sa-rw6', x: 193.4, y: 28.6, z: -1.4, w: 2.6, h: 1.1, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.85, movePhase: 2.6, tint: 'wood' },
-      { id: 'sa-rw7', x: 197.4, y: 28.9, z: -1.4, w: 2.6, h: 1.1, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.85, movePhase: 0.6, tint: 'wood' },
-      { id: 'sa-rw8', x: 201.4, y: 29.2, z: -1.4, w: 2.6, h: 1.1, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.85, movePhase: 1.9, tint: 'wood' },
-      { id: 'sa-rw9', x: 205.4, y: 29.5, z: -1.4, w: 2.6, h: 1.1, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.85, movePhase: 3.2, tint: 'wood' },
-      { id: 'sa-rst4-1', x: 209.6, y: 29.8, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.75, movePhase: 0.0, tint: 'redStair' },
-      { id: 'sa-rst4-2', x: 212.4, y: 30.5, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.75, movePhase: 0.45, tint: 'redStair' },
-      { id: 'sa-rst4-3', x: 215.2, y: 31.2, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.75, movePhase: 0.9, tint: 'redStair' },
-      { id: 'sa-cp2-plat', x: 221.0, y: 30.8, z: 0, w: 6.4, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-s6-m1', x: 166.8, y: 27.1, z: 0, w: 3.3, h: 1.1, d: 3.2, kind: 'moving', moveAxis: 'y', moveAmp: 0.62, moveSpeed: 1.32, movePhase: 0.0, tint: 'wood' },
+      { id: 'sa-s6-m2', x: 171.2, y: 27.5, z: 0, w: 3.3, h: 1.1, d: 3.2, kind: 'moving', moveAxis: 'y', moveAmp: 0.62, moveSpeed: 1.32, movePhase: Math.PI, tint: 'stone' },
+      { id: 'sa-lab3-plat', x: 178.4, y: 26.8, z: 0, w: 8.8, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-rw4', x: 185.4, y: 27.9, z: -1.15, w: 3.2, h: 1.1, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.25, movePhase: 0.0, tint: 'wood' },
+      { id: 'sa-rw5', x: 189.4, y: 28.2, z: -1.15, w: 3.2, h: 1.1, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.25, movePhase: 0.9, tint: 'wood' },
+      { id: 'sa-rw6', x: 193.4, y: 28.5, z: -1.15, w: 3.2, h: 1.1, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.25, movePhase: 1.8, tint: 'wood' },
+      { id: 'sa-rw7', x: 197.4, y: 28.8, z: -1.15, w: 3.2, h: 1.1, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.25, movePhase: 0.4, tint: 'wood' },
+      { id: 'sa-rw8', x: 201.4, y: 29.1, z: -1.15, w: 3.2, h: 1.1, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.25, movePhase: 1.3, tint: 'wood' },
+      { id: 'sa-rw9', x: 205.4, y: 29.4, z: -1.15, w: 3.2, h: 1.1, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.25, movePhase: 2.2, tint: 'wood' },
+      { id: 'sa-rst4-1', x: 209.6, y: 29.7, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.22, movePhase: 0.0, tint: 'redStair' },
+      { id: 'sa-rst4-2', x: 212.4, y: 30.4, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.22, movePhase: 0.35, tint: 'redStair' },
+      { id: 'sa-rst4-3', x: 215.2, y: 31.1, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.22, movePhase: 0.7, tint: 'redStair' },
+      { id: 'sa-cp2-plat', x: 221.0, y: 30.8, z: 0, w: 6.8, h: 2.0, d: 3.4, tint: 'stone' },
 
       // Section 7 (02:09-02:55): Axe #1 + Lab Assistant #4 + Steel Lift #4 + 5-Step Red Descent Stair + Extra Life + 4 Retracting Wood Ledges
-      { id: 'sa-pend1', x: 229.0, y: 31.0, z: 0, w: 6.2, h: 1.8, d: 3.2, tint: 'stone' },
-      { id: 'sa-lab4-plat', x: 237.6, y: 31.2, z: 0, w: 7.4, h: 2.0, d: 3.4, tint: 'stone' },
-      { id: 'sa-lift4', x: 244.4, y: 34.4, z: 0, w: 3.4, h: 0.9, d: 3.0, kind: 'moving', moveAxis: 'y', moveAmp: 2.2, moveSpeed: 1.65, movePhase: 0.3, tint: 'steel' },
-      { id: 'sa-rst5-1', x: 249.0, y: 36.2, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.75, movePhase: 0.0, tint: 'redStair' },
-      { id: 'sa-rst5-2', x: 251.8, y: 35.4, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.75, movePhase: 0.35, tint: 'redStair' },
-      { id: 'sa-rst5-3', x: 254.6, y: 34.6, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.75, movePhase: 0.7, tint: 'redStair' },
-      { id: 'sa-rst5-4', x: 257.4, y: 33.8, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.75, movePhase: 1.05, tint: 'redStair' },
-      { id: 'sa-rst5-5', x: 260.2, y: 33.0, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.75, movePhase: 1.4, tint: 'redStair' },
-      { id: 'sa-life-plat', x: 265.2, y: 32.0, z: 0, w: 5.2, h: 2.0, d: 3.4, tint: 'stone' },
-      { id: 'sa-rw10', x: 270.2, y: 33.2, z: -1.4, w: 2.6, h: 1.1, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.85, movePhase: 0.0, tint: 'wood' },
-      { id: 'sa-rw11', x: 274.2, y: 33.5, z: -1.4, w: 2.6, h: 1.1, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.85, movePhase: 1.4, tint: 'wood' },
-      { id: 'sa-rw12', x: 278.2, y: 33.8, z: -1.4, w: 2.6, h: 1.1, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.85, movePhase: 2.8, tint: 'wood' },
-      { id: 'sa-rw13', x: 282.2, y: 34.1, z: -1.4, w: 2.6, h: 1.1, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.85, movePhase: 0.8, tint: 'wood' },
-      { id: 'sa-s7-end', x: 287.6, y: 33.4, z: 0, w: 5.6, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-pend1', x: 229.0, y: 31.0, z: 0, w: 6.8, h: 1.8, d: 3.4, tint: 'stone' },
+      { id: 'sa-lab4-plat', x: 237.6, y: 31.2, z: 0, w: 7.8, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-lift4', x: 244.4, y: 34.2, z: 0, w: 4.0, h: 0.9, d: 3.2, kind: 'moving', moveAxis: 'y', moveAmp: 1.95, moveSpeed: 1.2, movePhase: 0.3, tint: 'steel' },
+      { id: 'sa-rst5-1', x: 249.0, y: 36.1, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.22, movePhase: 0.0, tint: 'redStair' },
+      { id: 'sa-rst5-2', x: 251.8, y: 35.3, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.22, movePhase: 0.3, tint: 'redStair' },
+      { id: 'sa-rst5-3', x: 254.6, y: 34.5, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.22, movePhase: 0.6, tint: 'redStair' },
+      { id: 'sa-rst5-4', x: 257.4, y: 33.7, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.22, movePhase: 0.9, tint: 'redStair' },
+      { id: 'sa-rst5-5', x: 260.2, y: 32.9, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.22, movePhase: 1.2, tint: 'redStair' },
+      { id: 'sa-life-plat', x: 265.2, y: 32.0, z: 0, w: 5.8, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-rw10', x: 270.2, y: 33.1, z: -1.15, w: 3.2, h: 1.1, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.25, movePhase: 0.0, tint: 'wood' },
+      { id: 'sa-rw11', x: 274.2, y: 33.4, z: -1.15, w: 3.2, h: 1.1, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.25, movePhase: 0.9, tint: 'wood' },
+      { id: 'sa-rw12', x: 278.2, y: 33.7, z: -1.15, w: 3.2, h: 1.1, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.25, movePhase: 1.8, tint: 'wood' },
+      { id: 'sa-rw13', x: 282.2, y: 34.0, z: -1.15, w: 3.2, h: 1.1, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.25, movePhase: 0.6, tint: 'wood' },
+      { id: 'sa-s7-end', x: 287.6, y: 33.4, z: 0, w: 6.0, h: 2.0, d: 3.4, tint: 'stone' },
 
       // Section 8 (02:56-04:01): Triple Condors + Axe #2 + Lab Assistant #5 + Steel Lift #5 + Red Stair #6 + Checkpoint #3
-      { id: 'sa-s8-i1', x: 293.8, y: 33.4, z: 0, w: 3.6, h: 2.0, d: 3.2, tint: 'stone' },
-      { id: 'sa-s8-i2', x: 299.6, y: 33.4, z: 0, w: 3.6, h: 2.0, d: 3.2, tint: 'stone' },
-      { id: 'sa-s8-i3', x: 305.4, y: 33.4, z: 0, w: 4.0, h: 2.0, d: 3.2, tint: 'stone' },
-      { id: 'sa-pend2', x: 312.6, y: 33.8, z: 0, w: 6.2, h: 1.8, d: 3.2, tint: 'stone' },
-      { id: 'sa-lab5-plat', x: 320.2, y: 33.8, z: 0, w: 6.2, h: 2.0, d: 3.4, tint: 'stone' },
-      { id: 'sa-lift5', x: 326.6, y: 36.8, z: 0, w: 3.4, h: 0.9, d: 3.0, kind: 'moving', moveAxis: 'y', moveAmp: 2.1, moveSpeed: 1.65, movePhase: 0.8, tint: 'steel' },
-      { id: 'sa-s8-crate', x: 332.2, y: 38.0, z: 0, w: 4.8, h: 2.0, d: 3.2, tint: 'stone' },
-      { id: 'sa-rst6-1', x: 337.0, y: 39.2, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.8, movePhase: 0.0, tint: 'redStair' },
-      { id: 'sa-rst6-2', x: 339.8, y: 39.6, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.8, movePhase: 0.45, tint: 'redStair' },
-      { id: 'sa-rst6-3', x: 342.6, y: 40.0, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.8, movePhase: 0.9, tint: 'redStair' },
-      { id: 'sa-rst6-4', x: 345.4, y: 40.4, z: -1.4, w: 2.6, h: 1.2, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.8, movePhase: 1.35, tint: 'redStair' },
-      { id: 'sa-cp3-plat', x: 351.2, y: 39.8, z: 0, w: 6.4, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-s8-i1', x: 293.8, y: 33.4, z: 0, w: 4.2, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-s8-i2', x: 299.6, y: 33.4, z: 0, w: 4.2, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-s8-i3', x: 305.4, y: 33.4, z: 0, w: 4.6, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-pend2', x: 312.6, y: 33.8, z: 0, w: 6.8, h: 1.8, d: 3.4, tint: 'stone' },
+      { id: 'sa-lab5-plat', x: 320.2, y: 33.8, z: 0, w: 6.8, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-lift5', x: 326.6, y: 36.6, z: 0, w: 4.0, h: 0.9, d: 3.2, kind: 'moving', moveAxis: 'y', moveAmp: 1.85, moveSpeed: 1.22, movePhase: 0.8, tint: 'steel' },
+      { id: 'sa-s8-crate', x: 332.2, y: 38.0, z: 0, w: 5.4, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-rst6-1', x: 337.0, y: 39.1, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.28, movePhase: 0.0, tint: 'redStair' },
+      { id: 'sa-rst6-2', x: 339.8, y: 39.5, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.28, movePhase: 0.35, tint: 'redStair' },
+      { id: 'sa-rst6-3', x: 342.6, y: 39.9, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.28, movePhase: 0.7, tint: 'redStair' },
+      { id: 'sa-rst6-4', x: 345.4, y: 40.3, z: -1.15, w: 3.2, h: 1.2, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.28, movePhase: 1.05, tint: 'redStair' },
+      { id: 'sa-cp3-plat', x: 351.2, y: 39.8, z: 0, w: 6.8, h: 2.0, d: 3.4, tint: 'stone' },
 
       // Section 9 (04:01-04:54): Ceiling Spikes + Axe #3 + Lab Assistant #6 + Twin Condors + Final 4-Crate Stack & Exit Warp
-      { id: 'sa-s9-p1', x: 358.8, y: 39.8, z: 0, w: 6.4, h: 2.0, d: 3.4, tint: 'stone' },
-      { id: 'sa-s9-rw1', x: 364.8, y: 40.5, z: -1.4, w: 2.8, h: 1.1, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.9, movePhase: 0.0, tint: 'wood' },
-      { id: 'sa-s9-rw2', x: 369.0, y: 40.5, z: -1.4, w: 2.8, h: 1.1, d: 2.8, kind: 'moving', moveAxis: 'z', moveAmp: 1.4, moveSpeed: 1.9, movePhase: 1.5, tint: 'wood' },
-      { id: 'sa-pend3', x: 375.6, y: 40.0, z: 0, w: 6.8, h: 2.0, d: 3.4, tint: 'stone' },
-      { id: 'sa-lab6-plat', x: 383.0, y: 40.4, z: 0, w: 6.0, h: 2.0, d: 3.4, tint: 'stone' },
-      { id: 'sa-s9-m1', x: 388.4, y: 41.2, z: 0, w: 2.8, h: 1.1, d: 3.0, kind: 'moving', moveAxis: 'y', moveAmp: 0.75, moveSpeed: 2.0, movePhase: 0.0, tint: 'stone' },
-      { id: 'sa-s9-m2', x: 392.8, y: 41.5, z: 0, w: 2.8, h: 1.1, d: 3.0, kind: 'moving', moveAxis: 'y', moveAmp: 0.75, moveSpeed: 2.0, movePhase: Math.PI, tint: 'wood' },
+      { id: 'sa-s9-p1', x: 358.8, y: 39.8, z: 0, w: 6.8, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-s9-rw1', x: 364.8, y: 40.4, z: -1.15, w: 3.2, h: 1.1, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.3, movePhase: 0.0, tint: 'wood' },
+      { id: 'sa-s9-rw2', x: 369.0, y: 40.4, z: -1.15, w: 3.2, h: 1.1, d: 3.1, kind: 'moving', moveAxis: 'z', moveAmp: 1.15, moveSpeed: 1.3, movePhase: 1.0, tint: 'wood' },
+      { id: 'sa-pend3', x: 375.6, y: 40.0, z: 0, w: 7.2, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-lab6-plat', x: 383.0, y: 40.4, z: 0, w: 6.4, h: 2.0, d: 3.4, tint: 'stone' },
+      { id: 'sa-s9-m1', x: 388.4, y: 41.1, z: 0, w: 3.3, h: 1.1, d: 3.2, kind: 'moving', moveAxis: 'y', moveAmp: 0.55, moveSpeed: 1.32, movePhase: 0.0, tint: 'stone' },
+      { id: 'sa-s9-m2', x: 392.8, y: 41.4, z: 0, w: 3.3, h: 1.1, d: 3.2, kind: 'moving', moveAxis: 'y', moveAmp: 0.55, moveSpeed: 1.32, movePhase: Math.PI, tint: 'wood' },
       { id: 'sa-goal', x: 401.8, y: 41.2, z: 0, w: 12.0, h: 2.0, d: 3.8, tint: 'carpet' },
     ],
     crates: [
@@ -1418,6 +1451,7 @@ export const STAGES: Record<StageId, StageDef> = {
       { id: 'sa-c3', kind: 'wumpa', x: 58.6, y: 13.3, z: 0 },
       { id: 'sa-cp0b', kind: 'checkpoint', x: 104.2, y: 24.4, z: 0 },
       { id: 'sa-cp1', kind: 'checkpoint', x: 122.4, y: 25.6, z: 0 },
+      { id: 'sa-life0', kind: 'life', x: 124.5, y: 25.6, z: 0 },
       { id: 'sa-c4', kind: 'wood', x: 147.6, y: 27.4, z: 0 },
       { id: 'sa-cp1a', kind: 'checkpoint', x: 149.3, y: 27.4, z: 0 },
       { id: 'sa-c5', kind: 'wumpa', x: 178.7, y: 27.8, z: 0 },
@@ -1439,56 +1473,56 @@ export const STAGES: Record<StageId, StageDef> = {
       { id: 'sa-fc4', kind: 'life', x: 399.5, y: 44.4, z: 0 },
     ],
     enemies: [
-      // 6 Dr. N. Brio White-Coat Lab Assistants (throwing glowing pink flasks)
-      { id: 'sa-e1', kind: 'labThrower', x: 33.0, y: 5.4, z: 0, facingYaw: -Math.PI / 2, phase: 0.2, throwPeriod: 2.4, throwRange: 6.8 },
-      { id: 'sa-e2', kind: 'labThrower', x: 95.0, y: 20.1, z: 0, facingYaw: -Math.PI / 2, phase: 0.9, throwPeriod: 2.35, throwRange: 6.5 },
-      { id: 'sa-e5', kind: 'labThrower', x: 176.4, y: 27.8, z: 0, facingYaw: -Math.PI / 2, phase: 0.4, throwPeriod: 2.4, throwRange: 6.5 },
-      { id: 'sa-e8', kind: 'labThrower', x: 239.2, y: 32.2, z: 0, facingYaw: -Math.PI / 2, phase: 1.1, throwPeriod: 2.35, throwRange: 6.5 },
-      { id: 'sa-e12', kind: 'labThrower', x: 321.4, y: 34.8, z: 0, facingYaw: -Math.PI / 2, phase: 0.6, throwPeriod: 2.3, throwRange: 6.2 },
-      { id: 'sa-e13', kind: 'labThrower', x: 384.2, y: 41.4, z: 0, facingYaw: -Math.PI / 2, phase: 1.3, throwPeriod: 2.25, throwRange: 6.2 },
+      // 6 Dr. N. Brio White-Coat Lab Assistants (fairer throw cadence for glowing pink flasks)
+      { id: 'sa-e1', kind: 'labThrower', x: 33.0, y: 5.4, z: 0, facingYaw: -Math.PI / 2, phase: 0.2, throwPeriod: 3.45, throwRange: 6.4 },
+      { id: 'sa-e2', kind: 'labThrower', x: 95.0, y: 20.1, z: 0, facingYaw: -Math.PI / 2, phase: 0.9, throwPeriod: 3.45, throwRange: 6.2 },
+      { id: 'sa-e5', kind: 'labThrower', x: 176.4, y: 27.8, z: 0, facingYaw: -Math.PI / 2, phase: 0.4, throwPeriod: 3.5, throwRange: 6.2 },
+      { id: 'sa-e8', kind: 'labThrower', x: 239.2, y: 32.2, z: 0, facingYaw: -Math.PI / 2, phase: 1.1, throwPeriod: 3.45, throwRange: 6.2 },
+      { id: 'sa-e12', kind: 'labThrower', x: 321.4, y: 34.8, z: 0, facingYaw: -Math.PI / 2, phase: 0.6, throwPeriod: 3.35, throwRange: 6.0 },
+      { id: 'sa-e13', kind: 'labThrower', x: 384.2, y: 41.4, z: 0, facingYaw: -Math.PI / 2, phase: 1.3, throwPeriod: 3.35, throwRange: 6.0 },
 
       // 9 Swooping Condor Birds guarding retracting ledges & river/tower chasms
-      { id: 'sa-e3', kind: 'condor', x: 113.2, y: 26.8, z: 0, patrolAxis: 'x', patrolRange: 4.4, speed: 2.2, phase: 0.0 },
-      { id: 'sa-e4', kind: 'condor', x: 154.5, y: 28.8, z: 0, patrolAxis: 'x', patrolRange: 4.0, speed: 2.4, phase: 1.2 },
-      { id: 'sa-e6', kind: 'condor', x: 191.5, y: 30.3, z: 0, patrolAxis: 'x', patrolRange: 4.2, speed: 2.3, phase: 0.5 },
-      { id: 'sa-e7', kind: 'condor', x: 201.0, y: 31.1, z: 0, patrolAxis: 'x', patrolRange: 4.2, speed: 2.35, phase: 2.1 },
-      { id: 'sa-e9', kind: 'condor', x: 294.2, y: 36.2, z: 0, patrolAxis: 'x', patrolRange: 3.6, speed: 2.4, phase: 0.0 },
-      { id: 'sa-e10', kind: 'condor', x: 300.0, y: 36.2, z: 0, patrolAxis: 'x', patrolRange: 3.6, speed: 2.45, phase: 1.4 },
-      { id: 'sa-e11', kind: 'condor', x: 305.8, y: 36.2, z: 0, patrolAxis: 'x', patrolRange: 3.6, speed: 2.4, phase: 2.7 },
-      { id: 'sa-e14', kind: 'condor', x: 388.4, y: 43.3, z: 0, patrolAxis: 'x', patrolRange: 3.4, speed: 2.5, phase: 0.4 },
-      { id: 'sa-e15', kind: 'condor', x: 392.8, y: 43.6, z: 0, patrolAxis: 'x', patrolRange: 3.4, speed: 2.55, phase: 2.2 },
+      { id: 'sa-e3', kind: 'condor', x: 113.2, y: 27.1, z: 0, patrolAxis: 'x', patrolRange: 3.6, speed: 1.52, phase: 0.0 },
+      { id: 'sa-e4', kind: 'condor', x: 154.5, y: 29.0, z: 0, patrolAxis: 'x', patrolRange: 3.4, speed: 1.62, phase: 1.2 },
+      { id: 'sa-e6', kind: 'condor', x: 191.5, y: 30.6, z: 0, patrolAxis: 'x', patrolRange: 3.5, speed: 1.58, phase: 0.5 },
+      { id: 'sa-e7', kind: 'condor', x: 201.0, y: 31.4, z: 0, patrolAxis: 'x', patrolRange: 3.5, speed: 1.62, phase: 2.1 },
+      { id: 'sa-e9', kind: 'condor', x: 294.2, y: 36.4, z: 0, patrolAxis: 'x', patrolRange: 3.2, speed: 1.62, phase: 0.0 },
+      { id: 'sa-e10', kind: 'condor', x: 300.0, y: 36.4, z: 0, patrolAxis: 'x', patrolRange: 3.2, speed: 1.66, phase: 1.4 },
+      { id: 'sa-e11', kind: 'condor', x: 305.8, y: 36.4, z: 0, patrolAxis: 'x', patrolRange: 3.2, speed: 1.62, phase: 2.7 },
+      { id: 'sa-e14', kind: 'condor', x: 388.4, y: 43.6, z: 0, patrolAxis: 'x', patrolRange: 3.0, speed: 1.72, phase: 0.4 },
+      { id: 'sa-e15', kind: 'condor', x: 392.8, y: 43.9, z: 0, patrolAxis: 'x', patrolRange: 3.0, speed: 1.75, phase: 2.2 },
     ],
     hazards: [
       // 3 Raised Swinging Chain Pendulum Axes (passable beneath high arcs -> comical sliced legs-walk death!)
-      { id: 'sa-h1', kind: 'pendulumBlade', x: 229.0, y: 37.8, z: 0, length: 4.1, speed: 2.05, phase: 0.0 },
-      { id: 'sa-h2', kind: 'pendulumBlade', x: 312.6, y: 40.6, z: 0, length: 4.1, speed: 2.15, phase: 1.8 },
-      { id: 'sa-h3', kind: 'pendulumBlade', x: 375.6, y: 46.9, z: 0, length: 4.1, speed: 2.25, phase: 1.1 },
+      { id: 'sa-h1', kind: 'pendulumBlade', x: 229.0, y: 37.8, z: 0, length: 4.1, speed: 1.42, phase: 0.0 },
+      { id: 'sa-h2', kind: 'pendulumBlade', x: 312.6, y: 40.6, z: 0, length: 4.1, speed: 1.48, phase: 1.8 },
+      { id: 'sa-h3', kind: 'pendulumBlade', x: 375.6, y: 46.9, z: 0, length: 4.1, speed: 1.54, phase: 1.1 },
 
       // Recessed Sliding & Wall-Emerging Iron Spike Rollers
-      { id: 'sa-sr1', kind: 'spikeRoller', x: 61.8, y: 13.9, z: 0, range: 1.45, speed: 2.1, phase: 0.0, axis: 'x' },
-      { id: 'sa-sr2', kind: 'spikeRoller', x: 65.6, y: 13.9, z: 0, range: 1.45, speed: 2.1, phase: 2.2, axis: 'x' },
-      { id: 'sa-sr3', kind: 'spikeRoller', x: 76.6, y: 18.2, z: 0, range: 1.5, speed: 2.2, phase: 0.8, axis: 'x' },
-      { id: 'sa-sr4', kind: 'spikeRoller', x: 84.8, y: 20.1, z: 0, range: 1.55, speed: 1.85, phase: 0.0, axis: 'z' },
-      { id: 'sa-sr5', kind: 'spikeRoller', x: 91.4, y: 20.8, z: 0, range: 1.55, speed: 1.95, phase: 1.6, axis: 'z' },
-      { id: 'sa-sr6', kind: 'spikeRoller', x: 111.0, y: 26.0, z: 0, range: 1.55, speed: 1.9, phase: 0.3, axis: 'z' },
-      { id: 'sa-sr7', kind: 'spikeRoller', x: 115.4, y: 26.4, z: 0, range: 1.55, speed: 1.9, phase: 2.1, axis: 'z' },
-      { id: 'sa-sr8', kind: 'spikeRoller', x: 155.2, y: 28.0, z: 0, range: 1.25, speed: 2.15, phase: 0.5, axis: 'x' },
-      { id: 'sa-sr9', kind: 'spikeRoller', x: 161.2, y: 28.0, z: 0, range: 1.45, speed: 2.2, phase: 1.9, axis: 'x' },
-      { id: 'sa-sr10', kind: 'spikeRoller', x: 169.0, y: 29.0, z: 0, range: 1.55, speed: 2.0, phase: 0.9, axis: 'z' },
-      { id: 'sa-sr11', kind: 'spikeRoller', x: 189.4, y: 29.5, z: 0, range: 1.55, speed: 1.95, phase: 0.2, axis: 'z' },
-      { id: 'sa-sr12', kind: 'spikeRoller', x: 201.4, y: 30.5, z: 0, range: 1.55, speed: 1.95, phase: 2.0, axis: 'z' },
-      { id: 'sa-sr13', kind: 'spikeRoller', x: 227.0, y: 32.5, z: 0, range: 1.55, speed: 2.05, phase: 0.7, axis: 'z' },
-      { id: 'sa-sr14', kind: 'spikeRoller', x: 236.8, y: 32.8, z: 0, range: 1.55, speed: 2.05, phase: 2.3, axis: 'z' },
-      { id: 'sa-sr15', kind: 'spikeRoller', x: 274.2, y: 34.8, z: 0, range: 1.55, speed: 2.0, phase: 0.4, axis: 'z' },
-      { id: 'sa-sr16', kind: 'spikeRoller', x: 278.2, y: 35.1, z: 0, range: 1.55, speed: 2.0, phase: 2.2, axis: 'z' },
-      { id: 'sa-sr17', kind: 'spikeRoller', x: 293.8, y: 35.0, z: 0, range: 1.25, speed: 2.2, phase: 0.1, axis: 'x' },
-      { id: 'sa-sr18', kind: 'spikeRoller', x: 299.6, y: 35.0, z: 0, range: 1.25, speed: 2.2, phase: 1.7, axis: 'x' },
-      { id: 'sa-sr19', kind: 'spikeRoller', x: 358.8, y: 41.4, z: 0, range: 1.45, speed: 2.25, phase: 0.8, axis: 'x' },
-      { id: 'sa-sr20', kind: 'spikeRoller', x: 390.6, y: 42.6, z: 0, range: 1.55, speed: 2.1, phase: 1.3, axis: 'z' },
+      { id: 'sa-sr1', kind: 'spikeRoller', x: 61.8, y: 13.9, z: 0, range: 1.25, speed: 1.38, phase: 0.0, axis: 'x' },
+      { id: 'sa-sr2', kind: 'spikeRoller', x: 65.6, y: 13.9, z: 0, range: 1.25, speed: 1.38, phase: 2.2, axis: 'x' },
+      { id: 'sa-sr3', kind: 'spikeRoller', x: 76.6, y: 18.2, z: 0, range: 1.3, speed: 1.42, phase: 0.8, axis: 'x' },
+      { id: 'sa-sr4', kind: 'spikeRoller', x: 84.8, y: 20.4, z: 0, range: 1.5, speed: 1.28, phase: 0.0, axis: 'z' },
+      { id: 'sa-sr5', kind: 'spikeRoller', x: 91.4, y: 20.9, z: 0, range: 1.5, speed: 1.32, phase: 1.6, axis: 'z' },
+      { id: 'sa-sr6', kind: 'spikeRoller', x: 111.0, y: 26.2, z: 0, range: 1.5, speed: 1.32, phase: 0.3, axis: 'z' },
+      { id: 'sa-sr7', kind: 'spikeRoller', x: 115.4, y: 26.6, z: 0, range: 1.5, speed: 1.32, phase: 2.1, axis: 'z' },
+      { id: 'sa-sr8', kind: 'spikeRoller', x: 155.2, y: 28.0, z: 0, range: 1.15, speed: 1.42, phase: 0.5, axis: 'x' },
+      { id: 'sa-sr9', kind: 'spikeRoller', x: 161.2, y: 28.0, z: 0, range: 1.25, speed: 1.45, phase: 1.9, axis: 'x' },
+      { id: 'sa-sr10', kind: 'spikeRoller', x: 169.0, y: 29.2, z: 0, range: 1.5, speed: 1.35, phase: 0.9, axis: 'z' },
+      { id: 'sa-sr11', kind: 'spikeRoller', x: 189.4, y: 29.8, z: 0, range: 1.5, speed: 1.32, phase: 0.2, axis: 'z' },
+      { id: 'sa-sr12', kind: 'spikeRoller', x: 201.4, y: 30.8, z: 0, range: 1.5, speed: 1.32, phase: 2.0, axis: 'z' },
+      { id: 'sa-sr13', kind: 'spikeRoller', x: 227.0, y: 32.5, z: 0, range: 1.5, speed: 1.38, phase: 0.7, axis: 'z' },
+      { id: 'sa-sr14', kind: 'spikeRoller', x: 236.8, y: 32.8, z: 0, range: 1.5, speed: 1.38, phase: 2.3, axis: 'z' },
+      { id: 'sa-sr15', kind: 'spikeRoller', x: 274.2, y: 35.1, z: 0, range: 1.5, speed: 1.35, phase: 0.4, axis: 'z' },
+      { id: 'sa-sr16', kind: 'spikeRoller', x: 278.2, y: 35.4, z: 0, range: 1.5, speed: 1.35, phase: 2.2, axis: 'z' },
+      { id: 'sa-sr17', kind: 'spikeRoller', x: 293.8, y: 35.0, z: 0, range: 1.15, speed: 1.45, phase: 0.1, axis: 'x' },
+      { id: 'sa-sr18', kind: 'spikeRoller', x: 299.6, y: 35.0, z: 0, range: 1.15, speed: 1.45, phase: 1.7, axis: 'x' },
+      { id: 'sa-sr19', kind: 'spikeRoller', x: 358.8, y: 41.4, z: 0, range: 1.25, speed: 1.48, phase: 0.8, axis: 'x' },
+      { id: 'sa-sr20', kind: 'spikeRoller', x: 390.6, y: 42.9, z: 0, range: 1.5, speed: 1.4, phase: 1.3, axis: 'z' },
 
       // Final Gauntlet Overhead Castle Ceiling Blades
-      { id: 'sa-cs1', kind: 'ceilingSpike', x: 358.8, y: 44.3, z: 0, length: 4.4 },
-      { id: 'sa-cs2', kind: 'ceilingSpike', x: 366.9, y: 44.6, z: 0, length: 4.8 },
+      { id: 'sa-cs1', kind: 'ceilingSpike', x: 358.8, y: 44.75, z: 0, length: 4.4 },
+      { id: 'sa-cs2', kind: 'ceilingSpike', x: 366.9, y: 45.05, z: 0, length: 4.8 },
     ],
     fruits: [
       { id: 'sa-f1', x: 8.6, y: 1.8, z: 0 },
@@ -1519,21 +1553,21 @@ export const STAGES: Record<StageId, StageDef> = {
     id: 'bonus-tawna',
     chapter: 2,
     title: "Tawna's Bonus Round",
-    subtitle: 'Jungle Crate Challenge · Smash All Boxes & Reach the Warp Pad',
+    subtitle: 'Canopy Switch Vault · Materialize Wireframe Bridges & Smash Pyramids',
     theme: 'ruins',
     kind: 'platformer',
     bonus: true,
     bonusKind: 'tawna',
     nextStageId: null,
     spawn: { x: 0, y: 0.2, z: 0 },
-    goalX: 34,
+    goalX: 70,
     goalZ: 0,
-    goalY: 1.0,
+    goalY: 1.4,
     cameraZones: [
       {
         id: 'bt-2d',
         xMin: -8,
-        xMax: 44,
+        xMax: 80,
         zMin: -6,
         zMax: 6,
         mode: 'side2d',
@@ -1543,35 +1577,62 @@ export const STAGES: Record<StageId, StageDef> = {
       },
     ],
     platforms: [
+      // Section 1: Jungle canopy start + first '!' switch crate activating wireframe ghost bridge (image_29b24a33.png)
       { id: 'bt-p1', x: 1.5, y: -1.0, z: 0, w: 9.0, h: 2.0, d: 3.4, tint: 'grass' },
-      { id: 'bt-p2', x: 9.5, y: -0.4, z: 0, w: 5.0, h: 1.6, d: 3.2, tint: 'wood' },
-      { id: 'bt-p3', x: 16.5, y: 0.2, z: 0, w: 6.4, h: 1.8, d: 3.4, tint: 'stone' },
-      { id: 'bt-p4', x: 24.5, y: 0.2, z: 0, w: 6.4, h: 1.8, d: 3.4, tint: 'wood' },
-      { id: 'bt-goal', x: 33.0, y: 0.0, z: 0, w: 7.4, h: 2.0, d: 3.6, tint: 'gold' },
+      { id: 'bt-sw1', x: 9.2, y: -0.6, z: 0, w: 4.4, h: 1.2, d: 3.2, kind: 'switchBridge', tint: 'gold' },
+      { id: 'bt-p2', x: 16.5, y: -0.2, z: 0, w: 7.4, h: 1.8, d: 3.4, tint: 'wood' },
+      // Section 2: Stacked '?' & bounce crate pyramid (image_3affd8e4.png)
+      { id: 'bt-sw2', x: 23.6, y: 0.1, z: 0, w: 4.2, h: 1.2, d: 3.2, kind: 'switchBridge', tint: 'gold' },
+      { id: 'bt-p3', x: 31.0, y: 0.2, z: 0, w: 8.2, h: 1.8, d: 3.4, tint: 'stone' },
+      // Section 3: High canopy iron blocks + aerial arrow-bounce crate run
+      { id: 'bt-p4', x: 39.8, y: 0.8, z: 0, w: 5.4, h: 1.6, d: 3.2, tint: 'wood' },
+      { id: 'bt-p5', x: 47.4, y: 0.4, z: 0, w: 6.4, h: 1.8, d: 3.4, tint: 'stone' },
+      // Section 4: Ghost bridge sprint & final jackpot pyramid -> Warp Pad
+      { id: 'bt-sw3', x: 54.4, y: 0.4, z: 0, w: 4.8, h: 1.2, d: 3.2, kind: 'switchBridge', tint: 'gold' },
+      { id: 'bt-p6', x: 61.5, y: 0.4, z: 0, w: 6.4, h: 1.8, d: 3.4, tint: 'wood' },
+      { id: 'bt-goal', x: 69.5, y: 0.4, z: 0, w: 7.4, h: 2.0, d: 3.6, tint: 'gold' },
     ],
     crates: [
-      { id: 'bt-c1', kind: 'wood', x: 2.6, y: 0.0, z: 0 },
-      { id: 'bt-c2', kind: 'wumpa', x: 3.7, y: 0.0, z: 0 },
-      { id: 'bt-c3', kind: 'wood', x: 4.8, y: 0.0, z: 0 },
-      { id: 'bt-c4', kind: 'wumpa', x: 3.7, y: 1.1, z: 0 },
-      { id: 'bt-c5', kind: 'bounce', x: 9.5, y: 0.4, z: 0 },
-      { id: 'bt-c6', kind: 'wumpa', x: 9.5, y: 3.6, z: 0 },
-      { id: 'bt-c7', kind: 'hidden', x: 9.5, y: 4.7, z: 0, hidden: true },
-      { id: 'bt-c8', kind: 'wood', x: 15.0, y: 1.1, z: 0 },
-      { id: 'bt-c9', kind: 'wumpa', x: 16.1, y: 1.1, z: 0 },
-      { id: 'bt-c10', kind: 'wumpa', x: 17.2, y: 1.1, z: 0 },
-      { id: 'bt-c11', kind: 'bounce', x: 24.5, y: 1.1, z: 0 },
-      { id: 'bt-c12', kind: 'wumpa', x: 23.2, y: 1.1, z: 0 },
-      { id: 'bt-c13', kind: 'wumpa', x: 25.8, y: 1.1, z: 0 },
-      { id: 'bt-c14', kind: 'life', x: 24.5, y: 4.3, z: 0 },
+      // Section 1: Starter pyramid + '!' switch activating all wireframe ghost bridges!
+      { id: 'bt-c1', kind: 'wood', x: 2.4, y: 0.0, z: 0 },
+      { id: 'bt-c2', kind: 'wumpa', x: 3.5, y: 0.0, z: 0 },
+      { id: 'bt-c3', kind: 'switch', x: 4.6, y: 0.0, z: 0 },
+      { id: 'bt-c4', kind: 'wumpa', x: 3.5, y: 1.1, z: 0 },
+      { id: 'bt-c5', kind: 'wood', x: 9.2, y: 0.0, z: 0 },
+      // Section 2: Canopy bounce + stacked pyramid
+      { id: 'bt-c6', kind: 'wumpa', x: 14.8, y: 0.7, z: 0 },
+      { id: 'bt-c7', kind: 'bounce', x: 16.5, y: 0.7, z: 0 },
+      { id: 'bt-c8', kind: 'wumpa', x: 16.5, y: 3.9, z: 0 },
+      { id: 'bt-c9', kind: 'hidden', x: 16.5, y: 5.0, z: 0, hidden: true },
+      { id: 'bt-c10', kind: 'wood', x: 18.2, y: 0.7, z: 0 },
+      { id: 'bt-c11', kind: 'wumpa', x: 28.8, y: 1.1, z: 0 },
+      { id: 'bt-c12', kind: 'bounce', x: 29.9, y: 1.1, z: 0 },
+      { id: 'bt-c13', kind: 'wumpa', x: 31.0, y: 1.1, z: 0 },
+      { id: 'bt-c14', kind: 'wumpa', x: 29.9, y: 2.2, z: 0 },
+      { id: 'bt-c15', kind: 'wumpa', x: 31.0, y: 2.2, z: 0 },
+      { id: 'bt-c16', kind: 'life', x: 32.1, y: 1.1, z: 0 },
+      // Section 3: Floating aerial stash over wooden ledge + TNT crate
+      { id: 'bt-c17', kind: 'tnt', x: 39.8, y: 1.6, z: 0 },
+      { id: 'bt-c18', kind: 'bounce', x: 45.9, y: 1.3, z: 0 },
+      { id: 'bt-c19', kind: 'wumpa', x: 45.9, y: 4.5, z: 0 },
+      { id: 'bt-c20', kind: 'wumpa', x: 47.6, y: 1.3, z: 0 },
+      { id: 'bt-c21', kind: 'wumpa', x: 48.7, y: 1.3, z: 0 },
+      // Section 4: Wireframe finale & jackpot extra life
+      { id: 'bt-c22', kind: 'wumpa', x: 60.4, y: 1.3, z: 0 },
+      { id: 'bt-c23', kind: 'bounce', x: 61.5, y: 1.3, z: 0 },
+      { id: 'bt-c24', kind: 'life', x: 61.5, y: 4.5, z: 0 },
     ],
     enemies: [],
     hazards: [],
     fruits: [
-      { id: 'bt-f1', x: 6.2, y: 1.2, z: 0 },
-      { id: 'bt-f2', x: 12.6, y: 1.8, z: 0 },
-      { id: 'bt-f3', x: 20.5, y: 2.1, z: 0 },
-      { id: 'bt-f4', x: 28.8, y: 2.0, z: 0 },
+      { id: 'bt-f1', x: 6.4, y: 1.2, z: 0 },
+      { id: 'bt-f2', x: 12.2, y: 1.6, z: 0 },
+      { id: 'bt-f3', x: 20.8, y: 1.9, z: 0 },
+      { id: 'bt-f4', x: 26.2, y: 2.0, z: 0 },
+      { id: 'bt-f5', x: 36.2, y: 2.5, z: 0 },
+      { id: 'bt-f6', x: 43.2, y: 2.4, z: 0 },
+      { id: 'bt-f7', x: 51.4, y: 2.1, z: 0 },
+      { id: 'bt-f8', x: 57.6, y: 2.2, z: 0 },
     ],
     props: [],
   },
@@ -1580,21 +1641,21 @@ export const STAGES: Record<StageId, StageDef> = {
     id: 'bonus-brio',
     chapter: 4,
     title: "N. Brio's Bonus Round",
-    subtitle: 'TNT Alchemy Gauntlet · Chain-Detonate Crates & Claim Rewards',
+    subtitle: 'Alchemical Lift Foundry · Moving Steel Platforms & TNT Chain Puzzles',
     theme: 'machinery',
     kind: 'platformer',
     bonus: true,
     bonusKind: 'brio',
     nextStageId: null,
     spawn: { x: 0, y: 0.2, z: 0 },
-    goalX: 38,
+    goalX: 74,
     goalZ: 0,
-    goalY: 1.4,
+    goalY: 1.8,
     cameraZones: [
       {
         id: 'bb2d',
         xMin: -8,
-        xMax: 48,
+        xMax: 84,
         zMin: -6,
         zMax: 6,
         mode: 'side2d',
@@ -1604,35 +1665,62 @@ export const STAGES: Record<StageId, StageDef> = {
       },
     ],
     platforms: [
-      { id: 'bbr-p1', x: 1.5, y: -1.0, z: 0, w: 8.6, h: 2.0, d: 3.4, tint: 'steel' },
-      { id: 'bbr-p2', x: 9.8, y: -0.2, z: 0, w: 5.4, h: 1.6, d: 3.2, tint: 'gold' },
-      { id: 'bbr-p3', x: 18.0, y: 0.4, z: 0, w: 7.4, h: 1.8, d: 3.4, tint: 'steel' },
-      { id: 'bbr-p4', x: 27.2, y: 0.4, z: 0, w: 6.8, h: 1.8, d: 3.4, tint: 'gold' },
-      { id: 'bbr-goal', x: 36.8, y: 0.4, z: 0, w: 8.0, h: 2.0, d: 3.6, tint: 'steel' },
+      // Section 1: Iron start + first TNT chain row
+      { id: 'bbr-p1', x: 1.5, y: -1.0, z: 0, w: 8.8, h: 2.0, d: 3.4, tint: 'steel' },
+      { id: 'bbr-m1', x: 9.8, y: 0.1, z: 0, w: 4.4, h: 1.2, d: 3.2, kind: 'moving', moveAxis: 'y', moveAmp: 1.6, moveSpeed: 1.45, tint: 'gold' },
+      // Section 2: Twin TNT chain terrace
+      { id: 'bbr-p2', x: 17.6, y: 0.4, z: 0, w: 8.2, h: 1.8, d: 3.4, tint: 'steel' },
+      // Section 3: Crumbling steel catwalk dash!
+      { id: 'bbr-cr1', x: 25.0, y: 0.6, z: 0, w: 3.2, h: 1.1, d: 3.2, kind: 'crumbling', tint: 'gold' },
+      { id: 'bbr-cr2', x: 30.2, y: 1.0, z: 0, w: 3.2, h: 1.1, d: 3.2, kind: 'crumbling', tint: 'gold' },
+      { id: 'bbr-p3', x: 37.2, y: 0.8, z: 0, w: 7.8, h: 1.8, d: 3.4, tint: 'steel' },
+      // Section 4: Horizontal alchemy conveyor slider + elevated vault
+      { id: 'bbr-m2', x: 45.6, y: 1.2, z: 0, w: 4.4, h: 1.2, d: 3.2, kind: 'moving', moveAxis: 'x', moveAmp: 2.2, moveSpeed: 1.5, tint: 'gold' },
+      { id: 'bbr-p4', x: 54.4, y: 1.0, z: 0, w: 7.4, h: 1.8, d: 3.4, tint: 'steel' },
+      { id: 'bbr-cr3', x: 62.0, y: 1.0, z: 0, w: 3.4, h: 1.1, d: 3.2, kind: 'crumbling', tint: 'gold' },
+      { id: 'bbr-goal', x: 71.4, y: 0.8, z: 0, w: 10.6, h: 2.0, d: 3.6, tint: 'steel' },
     ],
     crates: [
-      { id: 'bbr-c1', kind: 'iron', x: 2.8, y: 0.0, z: 0 },
-      { id: 'bbr-c2', kind: 'wumpa', x: 2.8, y: 1.1, z: 0 },
-      { id: 'bbr-c3', kind: 'tnt', x: 3.9, y: 0.0, z: 0 },
-      { id: 'bbr-c4', kind: 'wood', x: 5.0, y: 0.0, z: 0 },
-      { id: 'bbr-c5', kind: 'bounce', x: 9.8, y: 0.6, z: 0 },
-      { id: 'bbr-c6', kind: 'wumpa', x: 9.8, y: 3.8, z: 0 },
-      { id: 'bbr-c7', kind: 'wumpa', x: 16.4, y: 1.3, z: 0 },
-      { id: 'bbr-c8', kind: 'tnt', x: 17.5, y: 1.3, z: 0 },
-      { id: 'bbr-c9', kind: 'wumpa', x: 18.6, y: 1.3, z: 0 },
-      { id: 'bbr-c10', kind: 'wood', x: 19.7, y: 1.3, z: 0 },
-      { id: 'bbr-c11', kind: 'iron', x: 26.0, y: 1.3, z: 0 },
-      { id: 'bbr-c12', kind: 'bounce', x: 27.2, y: 1.3, z: 0 },
-      { id: 'bbr-c13', kind: 'hidden', x: 27.2, y: 4.5, z: 0, hidden: true },
-      { id: 'bbr-c14', kind: 'life', x: 28.5, y: 1.3, z: 0 },
+      // Section 1: Iron-framed TNT chain
+      { id: 'bbr-c1', kind: 'iron', x: 2.6, y: 0.0, z: 0 },
+      { id: 'bbr-c2', kind: 'wumpa', x: 2.6, y: 1.1, z: 0 },
+      { id: 'bbr-c3', kind: 'tnt', x: 3.7, y: 0.0, z: 0 },
+      { id: 'bbr-c4', kind: 'wood', x: 4.8, y: 0.0, z: 0 },
+      // Section 2: Trigger TNT to safely clear wood/wumpa row
+      { id: 'bbr-c5', kind: 'wumpa', x: 15.2, y: 1.3, z: 0 },
+      { id: 'bbr-c6', kind: 'tnt', x: 16.3, y: 1.3, z: 0 },
+      { id: 'bbr-c7', kind: 'wumpa', x: 17.4, y: 1.3, z: 0 },
+      { id: 'bbr-c8', kind: 'wood', x: 18.5, y: 1.3, z: 0 },
+      { id: 'bbr-c9', kind: 'bounce', x: 20.0, y: 1.3, z: 0 },
+      { id: 'bbr-c10', kind: 'wumpa', x: 20.0, y: 4.5, z: 0 },
+      // Section 3: Post-crumble alchemy stash
+      { id: 'bbr-c11', kind: 'iron', x: 35.6, y: 1.7, z: 0 },
+      { id: 'bbr-c12', kind: 'wumpa', x: 35.6, y: 2.8, z: 0 },
+      { id: 'bbr-c13', kind: 'tnt', x: 36.8, y: 1.7, z: 0 },
+      { id: 'bbr-c14', kind: 'wumpa', x: 37.9, y: 1.7, z: 0 },
+      { id: 'bbr-c15', kind: 'hidden', x: 39.2, y: 4.2, z: 0, hidden: true },
+      // Section 4: High-reward vault & extra life!
+      { id: 'bbr-c16', kind: 'wumpa', x: 52.8, y: 1.9, z: 0 },
+      { id: 'bbr-c17', kind: 'bounce', x: 54.0, y: 1.9, z: 0 },
+      { id: 'bbr-c18', kind: 'life', x: 54.0, y: 5.1, z: 0 },
+      { id: 'bbr-c19', kind: 'tnt', x: 55.6, y: 1.9, z: 0 },
+      { id: 'bbr-c20', kind: 'wood', x: 56.7, y: 1.9, z: 0 },
+      { id: 'bbr-c21', kind: 'wumpa', x: 68.4, y: 1.8, z: 0 },
+      { id: 'bbr-c22', kind: 'wumpa', x: 69.5, y: 1.8, z: 0 },
+      { id: 'bbr-c23', kind: 'wood', x: 68.4, y: 2.9, z: 0 },
+      { id: 'bbr-c24', kind: 'life', x: 69.5, y: 2.9, z: 0 },
     ],
     enemies: [],
     hazards: [],
     fruits: [
-      { id: 'bbr-f1', x: 6.4, y: 1.2, z: 0 },
-      { id: 'bbr-f2', x: 13.6, y: 1.8, z: 0 },
-      { id: 'bbr-f3', x: 22.8, y: 2.2, z: 0 },
-      { id: 'bbr-f4', x: 31.8, y: 2.2, z: 0 },
+      { id: 'bbr-f1', x: 6.4, y: 1.3, z: 0 },
+      { id: 'bbr-f2', x: 13.0, y: 2.2, z: 0 },
+      { id: 'bbr-f3', x: 25.0, y: 2.2, z: 0 },
+      { id: 'bbr-f4', x: 30.2, y: 2.6, z: 0 },
+      { id: 'bbr-f5', x: 42.6, y: 2.5, z: 0 },
+      { id: 'bbr-f6', x: 50.2, y: 2.5, z: 0 },
+      { id: 'bbr-f7', x: 61.6, y: 2.6, z: 0 },
+      { id: 'bbr-f8', x: 65.8, y: 2.6, z: 0 },
     ],
     props: [],
   },
@@ -1641,21 +1729,21 @@ export const STAGES: Record<StageId, StageDef> = {
     id: 'bonus-cortex',
     chapter: 6,
     title: "Cortex's Bonus Round",
-    subtitle: 'Royal Castle Vault · High-Reward 2D Crate Gauntlet',
+    subtitle: 'Citadel Sky Vault · Bounce Towers, Nitro Hazards & Royal Jackpot',
     theme: 'castle',
     kind: 'platformer',
     bonus: true,
     bonusKind: 'cortex',
     nextStageId: null,
     spawn: { x: 0, y: 0.2, z: 0 },
-    goalX: 42,
+    goalX: 80,
     goalZ: 0,
-    goalY: 1.6,
+    goalY: 2.0,
     cameraZones: [
       {
         id: 'bc2d',
         xMin: -8,
-        xMax: 52,
+        xMax: 90,
         zMin: -6,
         zMax: 6,
         mode: 'side2d',
@@ -1665,37 +1753,64 @@ export const STAGES: Record<StageId, StageDef> = {
       },
     ],
     platforms: [
-      { id: 'bc-p1', x: 1.5, y: -1.0, z: 0, w: 9.0, h: 2.0, d: 3.4, tint: 'carpet' },
-      { id: 'bc-p2', x: 10.2, y: -0.2, z: 0, w: 6.0, h: 1.6, d: 3.4, tint: 'gold' },
-      { id: 'bc-p3', x: 18.8, y: 0.4, z: 0, w: 7.4, h: 1.8, d: 3.4, tint: 'carpet' },
-      { id: 'bc-p4', x: 28.0, y: 0.6, z: 0, w: 7.4, h: 1.8, d: 3.4, tint: 'stone' },
-      { id: 'bc-goal', x: 40.2, y: 0.6, z: 0, w: 9.2, h: 2.0, d: 3.6, tint: 'carpet' },
+      // Section 1: Deep purple royal vault carpet + bounce tower & iron blocks (image_226a3794.png)
+      { id: 'bc-p1', x: 1.5, y: -1.0, z: 0, w: 9.2, h: 2.0, d: 3.4, tint: 'carpet' },
+      { id: 'bc-p2', x: 10.6, y: -0.2, z: 0, w: 6.4, h: 1.6, d: 3.4, tint: 'gold' },
+      // Section 2: Nitro/TNT precision gauntlet across floating vault stones
+      { id: 'bc-p3', x: 18.8, y: 0.4, z: 0, w: 6.6, h: 1.8, d: 3.4, tint: 'stone' },
+      { id: 'bc-p4', x: 27.6, y: 1.0, z: 0, w: 7.4, h: 1.8, d: 3.4, tint: 'carpet' },
+      // Section 3: Switch bridge vault crossing + moving steel lift
+      { id: 'bc-sw1', x: 35.6, y: 1.0, z: 0, w: 5.0, h: 1.2, d: 3.2, kind: 'switchBridge', tint: 'gold' },
+      { id: 'bc-p5', x: 43.2, y: 1.0, z: 0, w: 7.0, h: 1.8, d: 3.4, tint: 'stone' },
+      { id: 'bc-m1', x: 51.6, y: 1.5, z: 0, w: 4.4, h: 1.2, d: 3.2, kind: 'moving', moveAxis: 'y', moveAmp: 1.8, moveSpeed: 1.55, tint: 'gold' },
+      // Section 4: High-security sky grid & Cortex Royal Jackpot pyramid -> Warp Pad
+      { id: 'bc-p6', x: 60.0, y: 1.4, z: 0, w: 8.2, h: 1.8, d: 3.4, tint: 'carpet' },
+      { id: 'bc-sw2', x: 68.0, y: 1.2, z: 0, w: 4.6, h: 1.2, d: 3.2, kind: 'switchBridge', tint: 'gold' },
+      { id: 'bc-goal', x: 78.2, y: 1.0, z: 0, w: 10.6, h: 2.0, d: 3.6, tint: 'carpet' },
     ],
     crates: [
+      // Section 1: Vertical bounce stack + '!' vault switch
       { id: 'bc-c1', kind: 'wumpa', x: 2.4, y: 0.0, z: 0 },
       { id: 'bc-c2', kind: 'bounce', x: 3.6, y: 0.0, z: 0 },
-      { id: 'bc-c3', kind: 'wumpa', x: 4.8, y: 0.0, z: 0 },
+      { id: 'bc-c3', kind: 'switch', x: 4.8, y: 0.0, z: 0 },
       { id: 'bc-c4', kind: 'life', x: 3.6, y: 3.2, z: 0 },
-      { id: 'bc-c5', kind: 'tnt', x: 9.4, y: 0.6, z: 0 },
-      { id: 'bc-c6', kind: 'wumpa', x: 10.6, y: 0.6, z: 0 },
-      { id: 'bc-c7', kind: 'iron', x: 11.8, y: 0.6, z: 0 },
-      { id: 'bc-c8', kind: 'hidden', x: 11.8, y: 1.7, z: 0, hidden: true },
-      { id: 'bc-c9', kind: 'nitro', x: 17.0, y: 1.3, z: 0 },
-      { id: 'bc-c10', kind: 'wumpa', x: 19.0, y: 1.3, z: 0 },
-      { id: 'bc-c11', kind: 'wumpa', x: 20.1, y: 1.3, z: 0 },
-      { id: 'bc-c12', kind: 'bounce', x: 27.6, y: 1.5, z: 0 },
-      { id: 'bc-c13', kind: 'wumpa', x: 29.2, y: 1.5, z: 0 },
-      { id: 'bc-c14', kind: 'life', x: 27.6, y: 4.7, z: 0 },
-      { id: 'bc-c15', kind: 'wumpa', x: 37.0, y: 1.6, z: 0 },
-      { id: 'bc-c16', kind: 'wumpa', x: 38.1, y: 1.6, z: 0 },
+      // Section 2: Floating iron grid with TNT + hidden crate (image_226a3794.png vibe!)
+      { id: 'bc-c5', kind: 'iron', x: 9.2, y: 0.6, z: 0 },
+      { id: 'bc-c6', kind: 'tnt', x: 10.4, y: 0.6, z: 0 },
+      { id: 'bc-c7', kind: 'wumpa', x: 11.6, y: 0.6, z: 0 },
+      { id: 'bc-c8', kind: 'iron', x: 11.6, y: 3.0, z: 0 },
+      { id: 'bc-c9', kind: 'hidden', x: 11.6, y: 4.1, z: 0, hidden: true },
+      { id: 'bc-c10', kind: 'nitro', x: 17.2, y: 1.3, z: 0 },
+      { id: 'bc-c11', kind: 'wumpa', x: 19.2, y: 1.3, z: 0 },
+      { id: 'bc-c12', kind: 'wumpa', x: 20.3, y: 1.3, z: 0 },
+      // Section 3: Bounce pyramid & Nitro dodger
+      { id: 'bc-c13', kind: 'tnt', x: 25.8, y: 1.9, z: 0 },
+      { id: 'bc-c14', kind: 'bounce', x: 27.6, y: 1.9, z: 0 },
+      { id: 'bc-c15', kind: 'wumpa', x: 27.6, y: 5.1, z: 0 },
+      { id: 'bc-c16', kind: 'wumpa', x: 29.2, y: 1.9, z: 0 },
+      { id: 'bc-c17', kind: 'iron', x: 41.6, y: 1.9, z: 0 },
+      { id: 'bc-c18', kind: 'wumpa', x: 42.8, y: 1.9, z: 0 },
+      { id: 'bc-c19', kind: 'nitro', x: 44.6, y: 1.9, z: 0 },
+      // Section 4: Royal Jackpot pyramid before Warp Pad!
+      { id: 'bc-c20', kind: 'wumpa', x: 58.0, y: 2.3, z: 0 },
+      { id: 'bc-c21', kind: 'bounce', x: 59.2, y: 2.3, z: 0 },
+      { id: 'bc-c22', kind: 'wumpa', x: 60.4, y: 2.3, z: 0 },
+      { id: 'bc-c23', kind: 'life', x: 59.2, y: 5.5, z: 0 },
+      { id: 'bc-c24', kind: 'wumpa', x: 74.0, y: 2.0, z: 0 },
+      { id: 'bc-c25', kind: 'wumpa', x: 75.1, y: 2.0, z: 0 },
+      { id: 'bc-c26', kind: 'life', x: 74.55, y: 3.1, z: 0 },
     ],
     enemies: [],
     hazards: [],
     fruits: [
-      { id: 'bc-f1', x: 6.4, y: 1.2, z: 0 },
-      { id: 'bc-f2', x: 14.2, y: 1.8, z: 0 },
-      { id: 'bc-f3', x: 23.6, y: 2.2, z: 0 },
-      { id: 'bc-f4', x: 33.5, y: 2.3, z: 0 },
+      { id: 'bc-f1', x: 6.6, y: 1.4, z: 0 },
+      { id: 'bc-f2', x: 14.4, y: 2.1, z: 0 },
+      { id: 'bc-f3', x: 23.2, y: 2.5, z: 0 },
+      { id: 'bc-f4', x: 32.8, y: 2.5, z: 0 },
+      { id: 'bc-f5', x: 39.2, y: 2.6, z: 0 },
+      { id: 'bc-f6', x: 48.0, y: 2.8, z: 0 },
+      { id: 'bc-f7', x: 55.6, y: 3.1, z: 0 },
+      { id: 'bc-f8', x: 65.2, y: 2.7, z: 0 },
     ],
     props: [],
   },
@@ -1897,6 +2012,108 @@ export const STAGES: Record<StageId, StageDef> = {
       { id: 'tok-rtn-3', kind: 'tawna', x: 0.0, y: 2.55, z: -225.0 },
     ],
   },
+
+  'side-coconut-run': {
+    id: 'side-coconut-run',
+    chapter: 6,
+    postgameSide: true,
+    title: 'Frostbite Ridge',
+    subtitle: 'SIDE COURSE 1 · Glacier Ice Sprints, Frost Penguins, Yeti Shockwaves & 2D Cutouts',
+    theme: 'arctic',
+    kind: 'platformer',
+    nextStageId: 'side-slime-lab',
+    spawn: { x: 0, y: 0, z: 2 },
+    goalX: 0,
+    goalZ: -3,
+    cameraZones: [],
+    platforms: [
+      { id: 'sc-p1', x: 0, y: -1.0, z: -3, w: 7.4, h: 2.0, d: 14.0, tint: 'snow' },
+    ],
+    crates: [
+      { id: 'sc-1', kind: 'wumpa', x: -1.5, y: 0.0, z: -3.2 },
+      { id: 'sc-2', kind: 'wood', x: 0.0, y: 0.0, z: -3.2 },
+      { id: 'sc-3', kind: 'wumpa', x: 1.5, y: 0.0, z: -3.2 },
+    ],
+    enemies: [],
+    hazards: [],
+    fruits: [
+      { id: 'sc-f0', x: 0, y: 0.25, z: -0.5 },
+    ],
+    props: [
+      { kind: 'crystal', x: -12.5, y: -0.4, z: -5, scale: 1.45 },
+      { kind: 'crystal', x: 12.5, y: -0.4, z: -7, scale: 1.5 },
+    ],
+  },
+
+  'side-slime-lab': {
+    id: 'side-slime-lab',
+    chapter: 6,
+    postgameSide: true,
+    title: 'Skyway Citadel',
+    subtitle: 'SIDE COURSE 2 · Sunset Marble Zig-Zags, Cloud Knights, Wind Sprites & 2D Colonnade',
+    theme: 'sky',
+    kind: 'platformer',
+    nextStageId: 'side-shadow-keep',
+    spawn: { x: 0, y: 0, z: 2 },
+    goalX: 0,
+    goalZ: -3,
+    cameraZones: [],
+    platforms: [
+      { id: 'sl-p1', x: 0, y: -1.0, z: -3, w: 7.0, h: 2.0, d: 14.0, tint: 'marble' },
+    ],
+    crates: [
+      { id: 'sl-1', kind: 'bounce', x: -1.8, y: 0.0, z: -4.2 },
+      { id: 'sl-2', kind: 'wumpa', x: -1.8, y: 3.2, z: -4.2 },
+      { id: 'sl-3', kind: 'wumpa', x: 1.8, y: 0.0, z: -4.2 },
+    ],
+    enemies: [],
+    hazards: [],
+    fruits: [
+      { id: 'sl-f0', x: 0, y: 0.25, z: -0.5 },
+    ],
+    props: [],
+  },
+
+  'side-shadow-keep': {
+    id: 'side-shadow-keep',
+    chapter: 6,
+    postgameSide: true,
+    title: 'Crystal Cavern',
+    subtitle: 'SIDE COURSE 3 · Deep 2D Geode Ascent, Geode Beetles & Crystal Golems',
+    theme: 'crystal',
+    kind: 'platformer',
+    nextStageId: null,
+    spawn: { x: 0, y: 0, z: 0 },
+    goalX: 392,
+    goalZ: 0,
+    goalY: 36.0,
+    cameraZones: [
+      {
+        id: 'sk-2d-corridor',
+        xMin: -24,
+        xMax: 425,
+        zMin: -10,
+        zMax: 10,
+        mode: 'side2d',
+        corridorZ: 0,
+        corridorZHalfWidth: 0.28,
+        dir2d: 1,
+      },
+    ],
+    platforms: [
+      { id: 'sk-p1', x: 2.0, y: -1.0, z: 0, w: 9.2, h: 2.0, d: 3.4, tint: 'crystalSlab' },
+    ],
+    crates: [
+      { id: 'sk-c1', kind: 'wumpa', x: 2.8, y: 0.0, z: 0 },
+      { id: 'sk-c2', kind: 'wood', x: 4.0, y: 0.0, z: 0 },
+    ],
+    enemies: [],
+    hazards: [],
+    fruits: [],
+    props: [
+      { kind: 'crystal', x: -7.5, y: 0.0, z: -4.2, scale: 1.5 },
+    ],
+  },
 };
 
 // Widen static corridor pit gaps so jumps feel larger and genuinely challenging
@@ -1946,7 +2163,6 @@ function widenStaticCorridorPits(stage: StageDef): void {
     if (amount <= 0.01) return;
     if (axis === 'z') {
       p.d = Number((p.d - amount).toFixed(2));
-      // dir === -1 trims the front (-Z) edge so center shifts toward +Z; dir === 1 trims +Z so center shifts toward -Z
       p.z = Number((p.z - dir * amount * 0.5).toFixed(2));
     } else {
       p.w = Number((p.w - amount).toFixed(2));
@@ -1959,7 +2175,6 @@ function widenStaticCorridorPits(stage: StageDef): void {
     const b = mainPlats[i + 1];
     if (!b || a.id.endsWith('-goal') || b.id.endsWith('-goal')) continue;
 
-    // 3D -Z corridor gap
     if (Math.abs(a.x - b.x) < 3.5 && b.z < a.z) {
       const hasMovingBetween = stage.platforms.some(
         (m) => m.kind === 'moving' && Math.abs(m.x - a.x) < 5 && m.z < a.z && m.z > b.z,
@@ -1980,7 +2195,6 @@ function widenStaticCorridorPits(stage: StageDef): void {
       }
     }
 
-    // 2D +X corridor gap
     if (Math.abs(a.z - b.z) < 3.5 && b.x > a.x) {
       const hasMovingBetween = stage.platforms.some(
         (m) => m.kind === 'moving' && Math.abs(m.z - a.z) < 5 && m.x > a.x && m.x < b.x,
@@ -2003,9 +2217,910 @@ function widenStaticCorridorPits(stage: StageDef): void {
   }
 }
 
-for (const id of ['ch1-level', 'ch3-level', 'ch4-level', 'toxic-level', 'ch5-level'] as const) {
+for (const id of ['ch1-level', 'ch4-level', 'toxic-level', 'ch5-level'] as const) {
   widenStaticCorridorPits(STAGES[id]);
 }
+
+// =========================================================================
+// Modular Set-Piece Builder for Authentic Long, Varied, Challenging Levels
+// =========================================================================
+type SetPieceKind =
+  | 'zigzag'
+  | 'iceSprint'
+  | 'crumbleChain'
+  | 'switchVault'
+  | 'verticalClimb'
+  | 'pendulumHall'
+  | 'shockArena'
+  | 'geyserCauseway'
+  | 'movingMatrix'
+  | 'side2dRun'
+  | 'bridgeGauntlet'
+  | 'creekParkour';
+
+interface BuilderThemeSpec {
+  prefix: string;
+  slabTint: StageDef['platforms'][number]['tint'];
+  altTint: StageDef['platforms'][number]['tint'];
+  bridgeTint: StageDef['platforms'][number]['tint'];
+  cutoutColor: number;
+  cutoutStyle: 'arch' | 'window' | 'round' | 'crystal';
+  enemies: StageDef['enemies'][number]['kind'][];
+  hazards: StageDef['hazards'][number]['kind'][];
+  keepFlatY?: boolean;
+  isIce?: boolean;
+}
+
+function appendUniqueSetPieces(
+  stage: StageDef,
+  spec: BuilderThemeSpec,
+  pieces: SetPieceKind[],
+): void {
+  const startGoalPlat = stage.platforms.find((p) => {
+    const gx = stage.goalX ?? 0;
+    return Math.abs(gx - p.x) <= p.w / 2 + 0.5 && Math.abs(stage.goalZ - p.z) <= p.d / 2 + 0.5;
+  });
+  if (!startGoalPlat) return;
+  if (startGoalPlat.id.endsWith('-goal')) {
+    startGoalPlat.id = `${startGoalPlat.id}-mid`;
+  }
+
+  let cx = stage.goalX ?? 0;
+  let cz = startGoalPlat.z - startGoalPlat.d * 0.5;
+  let topY = startGoalPlat.y + startGoalPlat.h * 0.5;
+  let idSeq = 0;
+  const uid = (tag: string) => `${spec.prefix}-sp${++idSeq}-${tag}`;
+  const pickEnemy = (idx: number) => spec.enemies[idx % spec.enemies.length];
+  const pickHazard = (idx: number) => spec.hazards[idx % spec.hazards.length];
+
+  const pushHazard = (
+    kind: StageDef['hazards'][number]['kind'],
+    hx: number,
+    hy: number,
+    hz: number,
+    phase: number,
+    difficulty: number,
+  ) => {
+    if (kind === 'pendulumBlade') {
+      stage.hazards.push({ id: uid('hz'), kind, x: hx, y: hy + 7.4, z: hz, length: 4.0, speed: 1.45 + difficulty * 0.08, phase });
+    } else if (kind === 'ceilingSpike') {
+      stage.hazards.push({ id: uid('hz'), kind, x: hx, y: hy + 2.8, z: hz, length: 1.2, speed: 1.65 + difficulty * 0.08, phase });
+    } else if (kind === 'boulder') {
+      stage.hazards.push({ id: uid('hz'), kind, x: hx, y: hy, z: hz, range: 2.5, speed: 2.6 + difficulty * 0.16, phase });
+    } else if (kind === 'shockCoil') {
+      stage.hazards.push({ id: uid('hz'), kind, x: hx, y: hy, z: hz, length: 4.2, speed: 2.0 + difficulty * 0.12, phase });
+    } else if (kind === 'spikeRoller') {
+      stage.hazards.push({ id: uid('hz'), kind, x: hx, y: hy + 0.65, z: hz, range: 2.1, speed: 1.65 + difficulty * 0.1, axis: 'x', phase });
+    } else if (kind === 'firebar') {
+      stage.hazards.push({ id: uid('hz'), kind, x: hx, y: hy + 0.65, z: hz, length: 2.6, speed: 1.7 + difficulty * 0.12, phase });
+    } else {
+      stage.hazards.push({ id: uid('hz'), kind, x: hx, y: hy, z: hz, speed: 2.2 + difficulty * 0.14, phase });
+    }
+  };
+
+  for (let pi = 0; pi < pieces.length; pi++) {
+    const piece = pieces[pi];
+    const diff = pi * 0.55;
+
+    // Checkpoint landing at the start of every distinct set-piece
+    const cpD = 10.5;
+    cz -= 4.2 + cpD * 0.5;
+    const cpY = topY - 1.0;
+    stage.platforms.push({ id: uid('cp-pad'), x: cx, y: cpY, z: cz, w: 6.8, h: 2.0, d: cpD, tint: spec.slabTint });
+    stage.crates.push({ id: uid('cp'), kind: 'checkpoint', x: cx, y: topY, z: cz + 2.0 });
+    cz -= cpD * 0.5;
+
+    if (piece === 'zigzag') {
+      // Narrow alternating lateral X-offset stepping islands — real diagonal jumps!
+      for (let step = 0; step < 6; step++) {
+        const dir = step % 2 === 0 ? -1 : 1;
+        const stepX = cx + dir * (step === 5 ? 0 : 4.2);
+        const d = 5.4;
+        cz -= 3.8 + d * 0.5;
+        const rise = spec.keepFlatY ? 0 : step % 2 === 0 ? 0.45 : -0.15;
+        topY += rise;
+        stage.platforms.push({
+          id: uid('zz'),
+          x: stepX,
+          y: topY - 0.85,
+          z: cz,
+          w: 4.4,
+          h: 1.7,
+          d,
+          kind: step % 3 === 1 ? 'crumbling' : spec.isIce ? 'ice' : 'solid',
+          tint: step % 2 === 0 ? spec.altTint : spec.slabTint,
+        });
+        stage.fruits.push({ id: uid('zzf'), x: stepX, y: topY + 0.65, z: cz });
+        if (step === 2 || step === 4) {
+          stage.enemies.push({
+            id: uid('zze'),
+            kind: pickEnemy(pi + step),
+            x: stepX,
+            y: topY,
+            z: cz,
+            patrolAxis: 'x',
+            patrolRange: 1.5,
+            speed: 2.9 + diff * 0.25,
+            phase: step * 0.8,
+          });
+        }
+        cz -= d * 0.5;
+      }
+    } else if (piece === 'iceSprint') {
+      // Long narrow slippery ice run with charging hazards and sliding enemies
+      for (let s = 0; s < 4; s++) {
+        const d = s % 2 === 0 ? 15.0 : 8.2;
+        cz -= 4.4 + d * 0.5;
+        stage.platforms.push({
+          id: uid('ice'),
+          x: cx,
+          y: topY - 0.8,
+          z: cz,
+          w: s % 2 === 0 ? 5.2 : 4.0,
+          h: 1.6,
+          d,
+          kind: s === 1 ? 'crumbling' : 'ice',
+          tint: 'icePlank',
+        });
+        if (s % 2 === 0) {
+          stage.enemies.push({
+            id: uid('icee'),
+            kind: pickEnemy(pi + s),
+            x: cx,
+            y: topY,
+            z: cz - 1.5,
+            patrolAxis: 'z',
+            patrolRange: 3.6,
+            speed: 3.2 + diff * 0.2,
+            phase: s * 0.9,
+          });
+          pushHazard(pickHazard(pi + s), cx, topY, cz + 2.8, s * 0.7, diff);
+        }
+        stage.crates.push({ id: uid('icc'), kind: s === 2 ? 'tnt' : 'wumpa', x: cx + (s % 2 === 0 ? -1.4 : 1.4), y: topY, z: cz + 1.0 });
+        cz -= d * 0.5;
+      }
+    } else if (piece === 'crumbleChain') {
+      // Intense crumbling-ledge sprint with alternating moving savior pads
+      for (let s = 0; s < 7; s++) {
+        const isMov = s === 2 || s === 5;
+        const d = isMov ? 5.2 : 6.2;
+        cz -= 4.3 + d * 0.5;
+        stage.platforms.push({
+          id: uid('crc'),
+          x: cx,
+          y: topY - 0.7,
+          z: cz,
+          w: isMov ? 4.6 : 4.2,
+          h: 1.4,
+          d,
+          kind: isMov ? 'moving' : 'crumbling',
+          moveAxis: s === 2 ? 'x' : 'y',
+          moveAmp: s === 2 ? 2.6 : 1.15,
+          moveSpeed: 1.7 + diff * 0.08,
+          movePhase: s * 0.9,
+          tint: s % 2 === 0 ? spec.altTint : spec.bridgeTint,
+        });
+        if (!isMov && s % 2 === 1) {
+          stage.crates.push({ id: uid('crn'), kind: s === 3 ? 'nitro' : 'bounce', x: cx + (s === 3 ? 1.3 : -1.2), y: topY, z: cz });
+        }
+        stage.fruits.push({ id: uid('crf'), x: cx, y: topY + 0.85, z: cz });
+        cz -= d * 0.5;
+      }
+    } else if (piece === 'switchVault') {
+      // Optional high-road switch bridge vault alongside a hazard-packed low road!
+      const swD = 14.0;
+      cz -= 4.2 + swD * 0.5;
+      stage.platforms.push({ id: uid('sw-main'), x: cx, y: topY - 1.0, z: cz, w: 6.8, h: 2.0, d: swD, tint: spec.slabTint });
+      stage.crates.push({ id: uid('sw'), kind: 'switch', x: cx - 2.1, y: topY, z: cz + 2.0 });
+      stage.enemies.push({
+        id: uid('swe'),
+        kind: pickEnemy(pi),
+        x: cx + 0.8,
+        y: topY,
+        z: cz - 1.5,
+        patrolAxis: 'x',
+        patrolRange: 2.0,
+        speed: 3.1 + diff * 0.2,
+      });
+      cz -= swD * 0.5;
+
+      // Side high-road unlocked by the switch crate (extra lives + hidden crate!)
+      const vaultD = 26.0;
+      const midZ = cz - 4.0 - vaultD * 0.5;
+      stage.platforms.push(
+        { id: uid('swb1'), x: cx - 5.2, y: topY + 1.0, z: midZ + 7.5, w: 3.4, h: 1.0, d: 5.5, kind: 'switchBridge', tint: 'gold' },
+        { id: uid('swb2'), x: cx - 5.2, y: topY + 1.4, z: midZ, w: 3.4, h: 1.0, d: 5.5, kind: 'switchBridge', tint: 'gold' },
+        { id: uid('swb3'), x: cx - 5.2, y: topY + 1.8, z: midZ - 7.5, w: 3.4, h: 1.0, d: 5.5, kind: 'switchBridge', tint: 'gold' },
+      );
+      stage.crates.push(
+        { id: uid('swh'), kind: 'hidden', x: cx - 5.2, y: topY + 2.5, z: midZ - 7.5, hidden: true },
+        { id: uid('swl'), kind: 'life', x: cx - 5.2, y: topY + 2.1, z: midZ },
+      );
+
+      // Tough low road running underneath with hazards
+      for (let s = 0; s < 2; s++) {
+        const ld = 11.5;
+        cz -= 4.2 + ld * 0.5;
+        stage.platforms.push({ id: uid('sw-low'), x: cx, y: topY - 0.65, z: cz, w: 4.6, h: 1.3, d: ld, kind: 'bridge', tint: spec.bridgeTint });
+        pushHazard(pickHazard(pi + s), cx, topY, cz, s * 0.85, diff);
+        cz -= ld * 0.5;
+      }
+    } else if (piece === 'verticalClimb') {
+      // Stair-stepped vertical climb using moving Y elevators & bounce crates
+      for (let s = 0; s < 5; s++) {
+        const isLift = s === 1 || s === 3;
+        const d = isLift ? 5.2 : 8.5;
+        cz -= 4.0 + d * 0.5;
+        topY += spec.keepFlatY ? 0 : 1.05;
+        stage.platforms.push({
+          id: uid('vc'),
+          x: cx,
+          y: topY - (isLift ? 0.55 : 0.9),
+          z: cz,
+          w: isLift ? 4.8 : 5.8,
+          h: isLift ? 1.1 : 1.8,
+          d,
+          kind: isLift ? 'moving' : 'solid',
+          moveAxis: 'y',
+          moveAmp: 1.25,
+          moveSpeed: 1.55 + s * 0.08,
+          movePhase: s * 1.1,
+          tint: isLift ? spec.bridgeTint : spec.altTint,
+        });
+        if (!isLift && s === 2) {
+          stage.enemies.push({
+            id: uid('vce'),
+            kind: pickEnemy(pi + 1),
+            x: cx,
+            y: topY,
+            z: cz,
+            patrolAxis: 'x',
+            patrolRange: 2.0,
+            speed: 3.1,
+          });
+        }
+        stage.fruits.push({ id: uid('vcf'), x: cx, y: topY + 0.95, z: cz });
+        cz -= d * 0.5;
+      }
+    } else if (piece === 'pendulumHall') {
+      // Dramatic gauntlet with repeating wall cutouts, twin swinging blades, and enemies
+      for (let s = 0; s < 3; s++) {
+        const d = 16.5;
+        cz -= 4.4 + d * 0.5;
+        stage.platforms.push({ id: uid('ph'), x: cx, y: topY - 1.0, z: cz, w: 6.2, h: 2.0, d, tint: spec.altTint });
+        pushHazard('pendulumBlade', cx, topY, cz + 3.2, s * 0.65, diff);
+        pushHazard(pickHazard(pi + s), cx, topY, cz - 3.2, s * 1.0 + 0.4, diff);
+        stage.enemies.push({
+          id: uid('phe'),
+          kind: pickEnemy(pi + s),
+          x: cx,
+          y: topY,
+          z: cz,
+          patrolAxis: 'x',
+          patrolRange: 2.1,
+          speed: 3.0 + diff * 0.2,
+          phase: s * 0.7,
+        });
+        cz -= d * 0.5;
+      }
+    } else if (piece === 'shockArena' || piece === 'geyserCauseway') {
+      // Wide combat/timing terraces with shockwave/geyser/firebar hazards & TNT crate stacks
+      for (let s = 0; s < 3; s++) {
+        const d = 15.0;
+        cz -= 4.2 + d * 0.5;
+        stage.platforms.push({ id: uid('ga'), x: cx, y: topY - 1.0, z: cz, w: 6.8, h: 2.0, d, tint: s % 2 === 0 ? spec.slabTint : spec.altTint });
+        pushHazard(piece === 'shockArena' ? 'shockCoil' : pickHazard(pi + s), cx, topY, cz + 2.8, s * 0.55, diff);
+        pushHazard(piece === 'shockArena' ? 'spikeRoller' : 'steamJet', cx, topY, cz - 3.0, s * 0.9, diff);
+        stage.enemies.push({
+          id: uid('gae'),
+          kind: pickEnemy(pi + s),
+          x: cx,
+          y: topY,
+          z: cz,
+          patrolAxis: 'x',
+          patrolRange: 2.3,
+          speed: 2.9 + diff * 0.2,
+          phase: s * 1.1,
+        });
+        stage.crates.push(
+          { id: uid('gat'), kind: s === 1 ? 'tnt' : 'wood', x: cx - 2.1, y: topY, z: cz - 4.5 },
+          { id: uid('gaw'), kind: 'wumpa', x: cx + 2.1, y: topY, z: cz + 4.0 },
+        );
+        cz -= d * 0.5;
+      }
+    } else if (piece === 'movingMatrix') {
+      // Alternating X/Z/Y moving shuttles across open void with zero rest between hops!
+      for (let s = 0; s < 5; s++) {
+        const d = 5.4;
+        cz -= 4.0 + d * 0.5;
+        const axis = s % 3 === 0 ? 'x' : s % 3 === 1 ? 'z' : 'y';
+        stage.platforms.push({
+          id: uid('mm'),
+          x: cx,
+          y: topY - 0.65,
+          z: cz,
+          w: 4.8,
+          h: 1.3,
+          d,
+          kind: 'moving',
+          moveAxis: axis,
+          moveAmp: axis === 'x' ? 2.8 : axis === 'z' ? 1.8 : 1.1,
+          moveSpeed: 1.65 + s * 0.08,
+          movePhase: s * 0.9,
+          tint: s % 2 === 0 ? spec.bridgeTint : spec.altTint,
+        });
+        stage.fruits.push({ id: uid('mmf'), x: cx, y: topY + 1.0, z: cz });
+        cz -= d * 0.5;
+      }
+    } else if (piece === 'bridgeGauntlet') {
+      // Narrow wooden/stone bridge chains with rolling/flying obstacles
+      for (let s = 0; s < 4; s++) {
+        const d = 13.0;
+        cz -= 4.3 + d * 0.5;
+        stage.platforms.push({
+          id: uid('bg'),
+          x: cx,
+          y: topY - 0.65,
+          z: cz,
+          w: 4.2,
+          h: 1.3,
+          d,
+          kind: 'bridge',
+          tint: spec.bridgeTint,
+        });
+        stage.enemies.push({
+          id: uid('bge'),
+          kind: pickEnemy(pi + s),
+          x: cx,
+          y: topY,
+          z: cz - 1.5,
+          patrolAxis: 'x',
+          patrolRange: 1.5,
+          speed: 3.1 + diff * 0.2,
+          phase: s * 0.7,
+        });
+        pushHazard(pickHazard(pi + s), cx, topY, cz + 2.8, s * 0.75, diff);
+        cz -= d * 0.5;
+      }
+    } else if (piece === 'creekParkour') {
+      // Rhythmic stepping-pad & moving-log creek parkour hops interspersed with one small crate breather!
+      const xOffsets = [-2.8, 2.6, -2.0, 0.0, 2.8, -2.5, 1.8];
+      const yBumps = [0.45, 0.85, 0.35, 0.0, 0.55, 0.95, 0.4];
+      for (let s = 0; s < xOffsets.length; s++) {
+        const isBreather = s === 3;
+        const isMoving = s === 1 || s === 5;
+        const isCrumble = s === 2 || s === 6;
+        const w = isBreather ? 5.4 : 3.8;
+        const d = isBreather ? 5.2 : 3.8;
+        cz -= 3.8 + d * 0.5;
+        const padTopY = topY + (spec.keepFlatY ? 0 : yBumps[s]) + (s % 2 === 0 ? 0.35 : 0.75);
+        stage.platforms.push({
+          id: uid('cpk'),
+          x: cx + xOffsets[s],
+          y: padTopY - 0.55,
+          z: cz,
+          w,
+          h: 1.1,
+          d,
+          kind: isMoving ? 'moving' : isCrumble ? 'crumbling' : 'solid',
+          moveAxis: s === 1 ? 'x' : 'z',
+          moveAmp: s === 1 ? 1.9 : 1.4,
+          moveSpeed: 1.65 + diff * 0.08,
+          movePhase: s * 0.85,
+          tint: isBreather ? spec.slabTint : s % 2 === 0 ? 'cloverpad' : 'lilypad',
+        });
+        if (isBreather) {
+          stage.crates.push(
+            { id: uid('cpkc1'), kind: 'wumpa', x: cx - 1.3, y: padTopY, z: cz },
+            { id: uid('cpkc2'), kind: s === 3 && pi % 2 === 0 ? 'tnt' : 'wood', x: cx + 1.3, y: padTopY, z: cz },
+          );
+        } else {
+          stage.fruits.push({ id: uid('cpkf'), x: cx + xOffsets[s], y: padTopY + 0.85, z: cz });
+        }
+        cz -= d * 0.5;
+      }
+    } else if (piece === 'side2dRun') {
+      // REAL long 2D side-scrolling second act (~86 units!) framed by pierced wall cutouts
+      const dir2d: 1 | -1 = cx >= 0 ? -1 : 1;
+      const runLen = 84;
+      const turn1D = 8.4;
+      cz -= 4.2 + turn1D * 0.5;
+      const corridorZ = cz;
+      stage.platforms.push({ id: uid('2d-t1'), x: cx, y: topY - 1.0, z: corridorZ, w: 9.0, h: 2.0, d: turn1D, tint: spec.slabTint });
+
+      const zoneXMin = dir2d > 0 ? cx + 2.0 : cx - runLen + 3.0;
+      const zoneXMax = dir2d > 0 ? cx + runLen - 3.0 : cx - 2.0;
+      stage.cameraZones = stage.cameraZones ?? [];
+      stage.cameraZones.push({
+        id: uid('2d-zone'),
+        xMin: zoneXMin,
+        xMax: zoneXMax,
+        zMin: corridorZ - 4.5,
+        zMax: corridorZ + 4.5,
+        mode: 'side2d',
+        corridorZ,
+        corridorZHalfWidth: 0.72,
+        dir2d,
+      });
+
+      let px = cx + dir2d * 4.5;
+      const steps = 9;
+      for (let s = 0; s < steps; s++) {
+        const w = s % 3 === 0 ? 7.2 : s % 3 === 1 ? 5.2 : 4.8;
+        px += dir2d * (3.6 + w * 0.5);
+        const rise = spec.keepFlatY ? 0 : s % 2 === 0 ? 0.55 : 0.25;
+        topY += rise;
+        const isMov = s === 2 || s === 5 || s === 7;
+        const isCr = s === 3 || s === 6;
+        stage.platforms.push({
+          id: uid('2d-p'),
+          x: px,
+          y: topY - 0.85,
+          z: corridorZ,
+          w,
+          h: 1.7,
+          d: 3.9,
+          kind: isMov ? 'moving' : isCr ? 'crumbling' : spec.isIce ? 'ice' : 'solid',
+          moveAxis: s === 5 ? 'x' : 'y',
+          moveAmp: s === 5 ? 1.5 : 1.15,
+          moveSpeed: 1.55 + (s % 3) * 0.15,
+          movePhase: s * 0.8,
+          tint: s % 2 === 0 ? spec.slabTint : spec.altTint,
+        });
+        if (!isMov && s % 2 === 0) {
+          stage.enemies.push({
+            id: uid('2d-e'),
+            kind: pickEnemy(pi + s),
+            x: px,
+            y: topY,
+            z: corridorZ,
+            patrolAxis: 'x',
+            patrolRange: 1.8,
+            speed: 2.9 + diff * 0.15,
+            phase: s * 0.6,
+          });
+        }
+        if (s === 4 || s === 8) {
+          pushHazard(pickHazard(pi + s), px, topY, corridorZ, s * 0.7, diff);
+        }
+        if (s === 1 || s === 4) {
+          stage.crates.push({ id: uid('2d-b'), kind: 'bounce', x: px - dir2d * 1.1, y: topY, z: corridorZ });
+          stage.crates.push({ id: uid('2d-h'), kind: 'hidden', x: px - dir2d * 1.1, y: topY + 3.2, z: corridorZ, hidden: true });
+        }
+        stage.fruits.push({ id: uid('2d-f'), x: px, y: topY + 0.9, z: corridorZ });
+        px += dir2d * w * 0.5;
+      }
+
+      // Turn back to -Z
+      cx = px + dir2d * 7.2;
+      stage.platforms.push({ id: uid('2d-t2'), x: cx, y: topY - 1.0, z: corridorZ - 1.0, w: 9.0, h: 2.0, d: 10.4, tint: spec.slabTint });
+      cz = corridorZ - 6.2;
+    }
+  }
+
+  // Final Grand Goal Shrine Platform
+  const endD = 16.0;
+  cz -= 4.2 + endD * 0.5;
+  stage.platforms.push({ id: uid('ext-goal'), x: cx, y: topY - 1.0, z: cz, w: 9.6, h: 2.0, d: endD, tint: spec.slabTint });
+  stage.crates.push(
+    { id: uid('end-w1'), kind: 'wood', x: cx - 2.2, y: topY, z: cz + 4.4 },
+    { id: uid('end-l1'), kind: 'life', x: cx + 2.2, y: topY, z: cz + 4.4 },
+    { id: uid('end-w2'), kind: 'wumpa', x: cx, y: topY, z: cz + 4.4 },
+  );
+  stage.goalX = cx;
+  stage.goalZ = Number((cz - 1.6).toFixed(1));
+  stage.goalY = topY;
+}
+
+// =========================================================================
+// Build the 3 MASSIVE, Brand-New Post-Game Side Levels (Zero Repurposed Enemies!)
+// =========================================================================
+appendUniqueSetPieces(
+  STAGES['side-coconut-run'],
+  {
+    prefix: 'sc',
+    slabTint: 'snow',
+    altTint: 'icePlank',
+    bridgeTint: 'icePlank',
+    cutoutColor: 0xb8ebff,
+    cutoutStyle: 'arch',
+    enemies: ['frostPenguin', 'yeti'],
+    hazards: ['ceilingSpike', 'pendulumBlade', 'spikeRoller'],
+    isIce: true,
+  },
+  ['iceSprint', 'switchVault', 'side2dRun', 'zigzag', 'pendulumHall', 'shockArena'],
+);
+
+appendUniqueSetPieces(
+  STAGES['side-slime-lab'],
+  {
+    prefix: 'sl',
+    slabTint: 'marble',
+    altTint: 'gold',
+    bridgeTint: 'marble',
+    cutoutColor: 0xffe4bd,
+    cutoutStyle: 'arch',
+    enemies: ['cloudKnight', 'windSprite'],
+    hazards: ['pendulumBlade', 'steamJet', 'shockCoil'],
+  },
+  ['zigzag', 'verticalClimb', 'side2dRun', 'movingMatrix', 'switchVault', 'pendulumHall'],
+);
+
+// Build Crystal Cavern: Pure 2D deep geode ascent (~392 units!) with ONLY geodeBeetle & crystalGolem
+(() => {
+  const sk = STAGES['side-shadow-keep'];
+  let px = 6.6;
+  let py = 0.0;
+  let seq = 0;
+  const uid = (t: string) => `sk-${++seq}-${t}`;
+
+  const acts: Array<{ name: string; count: number; mode: 'stairs' | 'crumble' | 'lifts' | 'pendulum' | 'duel' }> = [
+    { name: 'a1', count: 5, mode: 'stairs' },
+    { name: 'a2', count: 5, mode: 'crumble' },
+    { name: 'a3', count: 5, mode: 'lifts' },
+    { name: 'a4', count: 5, mode: 'pendulum' },
+    { name: 'a5', count: 5, mode: 'duel' },
+  ];
+
+  for (let ai = 0; ai < acts.length; ai++) {
+    const act = acts[ai];
+    // Act checkpoint slab
+    const cpW = 8.4;
+    px += 3.4 + cpW * 0.5;
+    sk.platforms.push({ id: uid('cp-pad'), x: px, y: py - 1.0, z: 0, w: cpW, h: 2.0, d: 3.6, tint: 'crystalSlab' });
+    sk.crates.push({ id: uid('cp'), kind: 'checkpoint', x: px - 1.4, y: py, z: 0 });
+    px += cpW * 0.5;
+
+    for (let s = 0; s < act.count; s++) {
+      const rise = act.mode === 'lifts' ? 1.5 : act.mode === 'stairs' ? 0.95 : s % 2 === 0 ? 0.65 : 0.35;
+      py += rise;
+
+      if (act.mode === 'stairs') {
+        const w = s % 2 === 0 ? 4.4 : 6.2;
+        px += 3.2 + w * 0.5;
+        sk.platforms.push({
+          id: uid('st'),
+          x: px,
+          y: py - 0.65,
+          z: s % 2 === 0 ? -1.15 : 0,
+          w,
+          h: 1.3,
+          d: 3.2,
+          kind: s % 2 === 0 ? 'moving' : 'solid',
+          moveAxis: 'z',
+          moveAmp: 1.15,
+          moveSpeed: 1.2 + ai * 0.08,
+          movePhase: s * 0.65,
+          tint: 'crystalSlab',
+        });
+        if (s % 2 === 1) {
+          sk.enemies.push({ id: uid('gb'), kind: 'geodeBeetle', x: px, y: py, z: 0, patrolAxis: 'x', patrolRange: 1.9, speed: 2.6 + ai * 0.15, phase: s * 0.8 });
+        }
+        sk.fruits.push({ id: uid('f'), x: px, y: py + 1.0, z: 0 });
+        px += w * 0.5;
+      } else if (act.mode === 'crumble') {
+        const w = s === 2 ? 7.4 : 4.2;
+        px += 3.5 + w * 0.5;
+        sk.platforms.push({
+          id: uid('cr'),
+          x: px,
+          y: py - 0.65,
+          z: 0,
+          w,
+          h: 1.3,
+          d: 3.2,
+          kind: s === 2 ? 'solid' : 'crumbling',
+          tint: 'crystalSlab',
+        });
+        if (s === 2) {
+          sk.enemies.push({ id: uid('cg'), kind: 'crystalGolem', x: px + 0.5, y: py, z: 0, patrolAxis: 'x', patrolRange: 0, speed: 1.15 + ai * 0.1, phase: s * 0.5 });
+          sk.crates.push({ id: uid('cb'), kind: 'bounce', x: px - 2.2, y: py, z: 0 }, { id: uid('ch'), kind: 'hidden', x: px - 2.2, y: py + 3.2, z: 0, hidden: true });
+        }
+        sk.fruits.push({ id: uid('f'), x: px, y: py + 0.9, z: 0 });
+        px += w * 0.5;
+      } else if (act.mode === 'lifts') {
+        const w = 4.6;
+        px += 3.3 + w * 0.5;
+        sk.platforms.push({
+          id: uid('lf'),
+          x: px,
+          y: py - 0.5,
+          z: 0,
+          w,
+          h: 1.0,
+          d: 3.2,
+          kind: 'moving',
+          moveAxis: 'y',
+          moveAmp: 1.8,
+          moveSpeed: 1.18 + (s % 2) * 0.12,
+          movePhase: s * 1.1,
+          tint: 'crystalSlab',
+        });
+        if (s === 1 || s === 3) {
+          sk.hazards.push({ id: uid('sr'), kind: 'spikeRoller', x: px + 0.2, y: py + 1.5, z: 0, range: 1.6, speed: 1.38, axis: 'z', phase: s * 0.6 });
+        }
+        sk.fruits.push({ id: uid('f'), x: px, y: py + 1.2, z: 0 });
+        px += w * 0.5;
+      } else if (act.mode === 'pendulum') {
+        const w = 8.0;
+        px += 3.4 + w * 0.5;
+        sk.platforms.push({ id: uid('pd'), x: px, y: py - 1.0, z: 0, w, h: 2.0, d: 3.4, tint: 'crystalSlab' });
+        sk.hazards.push({ id: uid('pb'), kind: 'pendulumBlade', x: px, y: py + 7.6, z: 0, length: 4.1, speed: 1.48 + s * 0.06, phase: s * 0.8 });
+        if (s % 2 === 1) {
+          sk.enemies.push({ id: uid('gb'), kind: 'geodeBeetle', x: px, y: py, z: 0, patrolAxis: 'x', patrolRange: 2.2, speed: 2.9, phase: s * 0.5 });
+        }
+        px += w * 0.5;
+      } else {
+        const w = s % 2 === 0 ? 8.2 : 4.8;
+        px += 3.5 + w * 0.5;
+        sk.platforms.push({
+          id: uid('dl'),
+          x: px,
+          y: py - 0.95,
+          z: 0,
+          w,
+          h: 1.9,
+          d: 3.4,
+          kind: s % 2 === 1 ? 'crumbling' : 'solid',
+          tint: 'crystalSlab',
+        });
+        if (s % 2 === 0) {
+          sk.enemies.push({ id: uid('cg'), kind: 'crystalGolem', x: px + 0.6, y: py, z: 0, patrolAxis: 'x', patrolRange: 0, speed: 1.25 + s * 0.08, phase: s * 0.7 });
+          sk.hazards.push({ id: uid('sc'), kind: 'shockCoil', x: px - 1.8, y: py, z: 0, length: 4.2, speed: 1.95, phase: s * 0.5 });
+        }
+        px += w * 0.5;
+      }
+    }
+  }
+
+  // Grand Goal Pedestal
+  const goalW = 10.6;
+  px += 3.4 + goalW * 0.5;
+  sk.platforms.push({ id: 'sk-goal', x: px, y: py - 1.0, z: 0, w: goalW, h: 2.0, d: 4.0, tint: 'crystalSlab' });
+  sk.crates.push(
+    { id: 'sk-end-w', kind: 'wumpa', x: px - 2.6, y: py, z: 0 },
+    { id: 'sk-end-l', kind: 'life', x: px - 1.4, y: py, z: 0 },
+  );
+  sk.props.push({ kind: 'crystal', x: px + 6.5, y: py, z: -4.2, scale: 1.8 });
+  sk.goalX = px;
+  sk.goalY = py;
+})();
+
+// =========================================================================
+// 6 UNIQUE, Long, Challenging Main Level Extensions (NO Cookie-Cutter Loops!)
+// Each stage gets its OWN bespoke order of set-pieces, hazards, enemies,
+// zig-zags, switch vaults, vertical climbs, and a FULL 2D second act!
+// =========================================================================
+appendUniqueSetPieces(
+  STAGES['ch1-level'],
+  {
+    prefix: 'c1',
+    slabTint: 'sand',
+    altTint: 'stone',
+    bridgeTint: 'wood',
+    cutoutColor: 0xc29864,
+    cutoutStyle: 'arch',
+    enemies: ['crab', 'boar', 'turtle', 'condor'],
+    hazards: ['boulder', 'pendulumBlade', 'spikeRoller'],
+  },
+  ['zigzag', 'bridgeGauntlet', 'switchVault', 'side2dRun', 'crumbleChain', 'geyserCauseway', 'movingMatrix'],
+);
+
+// Sunset Cove second 2D run polish: remove the boar on the falling platform (c1-sp68-2d-p)
+// and the spike roller on the next solid platform (c1-sp73-2d-p).
+STAGES['ch1-level'].enemies = STAGES['ch1-level'].enemies.filter((e) => e.id !== 'c1-sp69-2d-e');
+STAGES['ch1-level'].hazards = STAGES['ch1-level'].hazards.filter((h) => h.id !== 'c1-sp75-hz');
+
+appendUniqueSetPieces(
+  STAGES['ch2-level'],
+  {
+    prefix: 'c2',
+    slabTint: 'grass',
+    altTint: 'stone',
+    bridgeTint: 'log',
+    cutoutColor: 0x7d9472,
+    cutoutStyle: 'window',
+    enemies: ['lizard', 'turtle', 'idol', 'condor'],
+    hazards: ['boulder', 'steamJet', 'pendulumBlade'],
+    keepFlatY: true,
+  },
+  ['creekParkour', 'zigzag', 'movingMatrix', 'creekParkour', 'crumbleChain', 'switchVault'],
+);
+
+// Bespoke Up The Creek finale: diagonal drifting lilypads + giant ride-on obstacle barge!
+(() => {
+  const creek = STAGES['ch2-level'];
+  const midGoalPlat = creek.platforms.find((p) => {
+    const gx = creek.goalX ?? 0;
+    return Math.abs(gx - p.x) <= p.w / 2 + 0.5 && Math.abs(creek.goalZ - p.z) <= p.d / 2 + 0.5;
+  });
+  if (!midGoalPlat) return;
+  if (midGoalPlat.id.endsWith('-goal')) midGoalPlat.id = `${midGoalPlat.id}-mid`;
+  const topY = midGoalPlat.y + midGoalPlat.h * 0.5;
+  const cx = midGoalPlat.x;
+  let cz = midGoalPlat.z - midGoalPlat.d * 0.5;
+
+  // River launch dock leading onto Diagonal Leaf 1
+  const dockD = 8.4;
+  cz -= 3.8 + dockD * 0.5;
+  creek.platforms.push({ id: 'c2-leaf-dock1', x: cx, y: topY - 1.0, z: cz, w: 9.2, h: 2.0, d: dockD, tint: 'grass' });
+  creek.crates.push({ id: 'c2-leaf-cp1', kind: 'checkpoint', x: cx, y: topY, z: cz + 1.5 });
+  cz -= dockD * 0.5;
+
+  // Leaf 1: stands at left-center, glides diagonally forward-right (+X, -Z) for a longer river sweep (~6.5s)
+  const leaf1StartX = cx - 4.2;
+  const leaf1StartZ = cz - 5.2;
+  const leaf1VecX = 8.4;
+  const leaf1VecZ = -24.0;
+  creek.platforms.push({
+    id: 'c2-drift-leaf-1',
+    x: leaf1StartX,
+    y: topY - 0.18,
+    z: leaf1StartZ,
+    w: 5.0,
+    h: 0.36,
+    d: 5.0,
+    kind: 'driftLeaf',
+    triggerOnStand: true,
+    rideVecX: leaf1VecX,
+    rideVecZ: leaf1VecZ,
+    rideSpeed: 3.9,
+    tint: 'lilypad',
+  });
+  for (let i = 1; i <= 5; i++) {
+    const t = i / 6;
+    creek.fruits.push({
+      id: `c2-dl1-f${i}`,
+      x: leaf1StartX + leaf1VecX * t,
+      y: topY + 0.9,
+      z: leaf1StartZ + leaf1VecZ * t,
+    });
+  }
+
+  // Leaf 2: waits past Leaf 1 destination, glides diagonally forward-left (-X, -Z) back toward center
+  const leaf2StartX = leaf1StartX + leaf1VecX;
+  const leaf2StartZ = leaf1StartZ + leaf1VecZ - 6.8;
+  const leaf2VecX = -8.4;
+  const leaf2VecZ = -24.0;
+  creek.platforms.push({
+    id: 'c2-drift-leaf-2',
+    x: leaf2StartX,
+    y: topY - 0.18,
+    z: leaf2StartZ,
+    w: 5.0,
+    h: 0.36,
+    d: 5.0,
+    kind: 'driftLeaf',
+    triggerOnStand: true,
+    rideVecX: leaf2VecX,
+    rideVecZ: leaf2VecZ,
+    rideSpeed: 3.9,
+    tint: 'lilypad',
+  });
+  for (let i = 1; i <= 5; i++) {
+    const t = i / 6;
+    creek.fruits.push({
+      id: `c2-dl2-f${i}`,
+      x: leaf2StartX + leaf2VecX * t,
+      y: topY + 0.9,
+      z: leaf2StartZ + leaf2VecZ * t,
+    });
+  }
+
+  // Mid-river landing deck right at Leaf 2 destination -> aligns center onto Giant Ride Floor
+  const landD = 9.4;
+  const landZ = leaf2StartZ + leaf2VecZ - 5.0 - landD * 0.5;
+  creek.platforms.push({ id: 'c2-leaf-dock2', x: cx, y: topY - 1.0, z: landZ, w: 11.4, h: 2.0, d: landD, tint: 'stone' });
+  creek.crates.push({ id: 'c2-ride-cp', kind: 'checkpoint', x: cx, y: topY, z: landZ + 1.2 });
+
+  // Giant Rideable Obstacle Floor: longer, faster gauntlet gliding straight -Z past escalating dodge / jump / spin shapes!
+  const bargeD = 8.8;
+  const bargeStartZ = landZ - landD * 0.5 - 3.6 - bargeD * 0.5;
+  const rideDist = 176;
+  creek.platforms.push({
+    id: 'c2-ride-floor',
+    x: cx,
+    y: topY - 0.6,
+    z: bargeStartZ,
+    w: 10.6,
+    h: 1.2,
+    d: bargeD,
+    kind: 'rideFloor',
+    triggerOnStand: true,
+    rideVecX: 0,
+    rideVecZ: -rideDist,
+    rideSpeed: 8.6,
+    tint: 'stone',
+    rideObstacles: [
+      { id: 'c2-ro-1', shape: 'dodge', dist: 16, laneX: 2.2, w: 6.0, h: 3.4, d: 1.4, color: 0xe8482e },
+      { id: 'c2-ro-2', shape: 'jump', dist: 27, laneX: 0, w: 10.4, h: 1.08, d: 0.9, color: 0xffc824 },
+      { id: 'c2-ro-3', shape: 'spin', dist: 38, laneX: 0, w: 10.4, h: 2.8, d: 1.1, color: 0x35e6ff },
+      { id: 'c2-ro-4', shape: 'dodge', dist: 49, laneX: -2.2, w: 6.0, h: 3.4, d: 1.4, color: 0xe8482e },
+      // Pinch gate: two side walls forcing a tight center line!
+      { id: 'c2-ro-5a', shape: 'dodge', dist: 60, laneX: -3.6, w: 3.4, h: 3.6, d: 1.4, color: 0xe8482e },
+      { id: 'c2-ro-5b', shape: 'dodge', dist: 60, laneX: 3.6, w: 3.4, h: 3.6, d: 1.4, color: 0xe8482e },
+      { id: 'c2-ro-6', shape: 'jump', dist: 71, laneX: 0, w: 10.4, h: 1.12, d: 0.95, color: 0xffc824 },
+      { id: 'c2-ro-7', shape: 'spin', dist: 82, laneX: 0, w: 10.4, h: 2.8, d: 1.1, color: 0xff5ce6 },
+      { id: 'c2-ro-8', shape: 'dodge', dist: 93, laneX: 0, w: 4.4, h: 3.6, d: 1.4, color: 0xe8482e },
+      { id: 'c2-ro-9', shape: 'jump', dist: 104, laneX: 0, w: 10.4, h: 1.12, d: 0.95, color: 0xffc824 },
+      { id: 'c2-ro-10', shape: 'dodge', dist: 114, laneX: 2.3, w: 6.0, h: 3.5, d: 1.4, color: 0xe8482e },
+      { id: 'c2-ro-11', shape: 'spin', dist: 125, laneX: 0, w: 10.4, h: 2.8, d: 1.1, color: 0x35e6ff },
+      // Asymmetric chicane pinch: left block + right block leaving tight left-center slot!
+      { id: 'c2-ro-12a', shape: 'dodge', dist: 136, laneX: -3.5, w: 3.5, h: 3.6, d: 1.4, color: 0xe8482e },
+      { id: 'c2-ro-12b', shape: 'dodge', dist: 136, laneX: 2.1, w: 3.6, h: 3.6, d: 1.4, color: 0xe8482e },
+      { id: 'c2-ro-13', shape: 'jump', dist: 147, laneX: 0, w: 10.4, h: 1.15, d: 0.95, color: 0xffc824 },
+      { id: 'c2-ro-14', shape: 'spin', dist: 157, laneX: 0, w: 10.4, h: 2.8, d: 1.1, color: 0xff5ce6 },
+      { id: 'c2-ro-15', shape: 'dodge', dist: 167, laneX: -2.2, w: 6.2, h: 3.6, d: 1.4, color: 0xe8482e },
+    ],
+  });
+  for (let i = 1; i <= 10; i++) {
+    creek.fruits.push({
+      id: `c2-rf-f${i}`,
+      x: cx + (i % 3 === 0 ? 0 : i % 2 === 0 ? -2.3 : 2.3),
+      y: topY + 0.95,
+      z: bargeStartZ - 10 - i * 15.0,
+    });
+  }
+
+  // Final Grand Goal Shrine Dock waiting at the end of the ride floor!
+  const endD = 16.0;
+  const endZ = bargeStartZ - rideDist - bargeD * 0.5 - 3.0 - endD * 0.5;
+  creek.platforms.push({ id: 'c2-finale-goal', x: cx, y: topY - 1.0, z: endZ, w: 10.8, h: 2.0, d: endD, tint: 'grass' });
+  creek.crates.push(
+    { id: 'c2-fin-w1', kind: 'wood', x: cx - 2.4, y: topY, z: endZ + 4.2 },
+    { id: 'c2-fin-l1', kind: 'life', x: cx + 2.4, y: topY, z: endZ + 4.2 },
+    { id: 'c2-fin-w2', kind: 'wumpa', x: cx, y: topY, z: endZ + 4.2 },
+  );
+  creek.goalX = cx;
+  creek.goalZ = Number((endZ - 1.6).toFixed(1));
+  creek.goalY = topY;
+})();
+
+
+appendUniqueSetPieces(
+  STAGES['ch4-level'],
+  {
+    prefix: 'c4',
+    slabTint: 'steel',
+    altTint: 'stone',
+    bridgeTint: 'gold',
+    cutoutColor: 0x7d858c,
+    cutoutStyle: 'round',
+    enemies: ['drone', 'sawmine', 'windSprite'],
+    hazards: ['steamJet', 'shockCoil', 'ceilingSpike'],
+  },
+  ['movingMatrix', 'shockArena', 'switchVault', 'side2dRun', 'verticalClimb', 'bridgeGauntlet', 'pendulumHall'],
+);
+
+appendUniqueSetPieces(
+  STAGES['toxic-level'],
+  {
+    prefix: 'tx',
+    slabTint: 'steel',
+    altTint: 'stone',
+    bridgeTint: 'stone',
+    cutoutColor: 0x4f7058,
+    cutoutStyle: 'round',
+    enemies: ['toxicRat', 'sawmine', 'drone'],
+    hazards: ['slimejet', 'spikeRoller', 'firebar'],
+  },
+  ['crumbleChain', 'geyserCauseway', 'side2dRun', 'switchVault', 'shockArena', 'zigzag', 'movingMatrix'],
+);
+
+appendUniqueSetPieces(
+  STAGES['ch5-level'],
+  {
+    prefix: 'c5',
+    slabTint: 'carpet',
+    altTint: 'stone',
+    bridgeTint: 'gold',
+    cutoutColor: 0x55477d,
+    cutoutStyle: 'arch',
+    enemies: ['castleGuard', 'gargoyle', 'cloudKnight', 'crystalGolem'],
+    hazards: ['pendulumBlade', 'shockCoil', 'ceilingSpike'],
+  },
+  ['pendulumHall', 'switchVault', 'zigzag', 'verticalClimb', 'side2dRun', 'shockArena', 'crumbleChain'],
+);
 
 export const STAGE_LIST: StageDef[] = [
   STAGES['ch1-level'],
@@ -2022,6 +3137,9 @@ export const STAGE_LIST: StageDef[] = [
   STAGES['ch5-boss'],
   STAGES['stormy-ascent'],
   STAGES['road-to-nowhere'],
+  STAGES['side-coconut-run'],
+  STAGES['side-slime-lab'],
+  STAGES['side-shadow-keep'],
   STAGES['bonus-tawna'],
   STAGES['bonus-brio'],
   STAGES['bonus-cortex'],

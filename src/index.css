@@ -41,6 +41,7 @@
 }
 
 .ps1-menu-3d {
+  font-family: 'Bungee', Impact, 'Arial Black', sans-serif;
   -webkit-text-stroke: 1.5px #140c02;
   paint-order: stroke fill;
   text-shadow:
@@ -52,6 +53,139 @@
     2px 4px 0 #6c5202,
     3px 6px 0 #3d2c01,
     4px 8px 0 #050100;
+}
+
+/* Unified 3D Extruded PS1 Lettering System (matches TitleLogo3d & buttons) */
+.ps1-3d {
+  font-family: 'Bungee', Impact, 'Arial Black', sans-serif;
+  letter-spacing: 0.03em;
+  paint-order: stroke fill;
+  overflow: visible;
+}
+
+.ps1-3d-lg {
+  font-family: 'Bungee', Impact, 'Arial Black', sans-serif;
+  letter-spacing: 0.03em;
+  -webkit-text-stroke: 2.2px #140902;
+  paint-order: stroke fill;
+  overflow: visible;
+  --ps1-s1: #8c5c02;
+  --ps1-s2: #5c3b01;
+  --ps1-s3: #362000;
+  --ps1-s4: #0e0601;
+  text-shadow:
+    -2px -2px 0 #140902,
+    2px -2px 0 #140902,
+    -2px 2px 0 #140902,
+    2px 2px 0 #140902,
+    1px 2px 0 var(--ps1-s1),
+    2px 4px 0 var(--ps1-s2),
+    3px 6px 0 var(--ps1-s3),
+    4px 8px 0 var(--ps1-s4);
+}
+
+.ps1-3d-md {
+  font-family: 'Bungee', Impact, 'Arial Black', sans-serif;
+  letter-spacing: 0.03em;
+  -webkit-text-stroke: 1.5px #140902;
+  paint-order: stroke fill;
+  overflow: visible;
+  --ps1-s1: #8c5c02;
+  --ps1-s2: #5c3b01;
+  --ps1-s3: #362000;
+  --ps1-s4: #0e0601;
+  text-shadow:
+    -1.5px -1.5px 0 #140902,
+    1.5px -1.5px 0 #140902,
+    -1.5px 1.5px 0 #140902,
+    1.5px 1.5px 0 #140902,
+    1px 1.5px 0 var(--ps1-s1),
+    2px 3px 0 var(--ps1-s2),
+    2.5px 4.5px 0 var(--ps1-s3),
+    3.5px 6px 0 var(--ps1-s4);
+}
+
+.ps1-3d-sm {
+  font-family: 'Bungee', Impact, 'Arial Black', sans-serif;
+  letter-spacing: 0.035em;
+  -webkit-text-stroke: 1px #140902;
+  paint-order: stroke fill;
+  overflow: visible;
+  --ps1-s1: #8c5c02;
+  --ps1-s2: #523201;
+  --ps1-s3: #140801;
+  text-shadow:
+    -1px -1px 0 #140902,
+    1px -1px 0 #140902,
+    -1px 1px 0 #140902,
+    1px 1px 0 #140902,
+    1px 1.5px 0 var(--ps1-s1),
+    1.5px 2.5px 0 var(--ps1-s2),
+    2px 3.5px 0 var(--ps1-s3);
+}
+
+.ps1-3d-gold {
+  color: #ffe836;
+  --ps1-s1: #9c6e02;
+  --ps1-s2: #634401;
+  --ps1-s3: #362200;
+  --ps1-s4: #0e0601;
+}
+
+.ps1-3d-orange {
+  color: #ff8c24;
+  --ps1-s1: #a64304;
+  --ps1-s2: #692602;
+  --ps1-s3: #381200;
+  --ps1-s4: #100400;
+}
+
+.ps1-3d-cream {
+  color: #fff3c4;
+  --ps1-s1: #8a6d43;
+  --ps1-s2: #523d20;
+  --ps1-s3: #291c0b;
+  --ps1-s4: #0e0702;
+}
+
+.ps1-3d-green {
+  color: #5cff59;
+  --ps1-s1: #1c8220;
+  --ps1-s2: #0d4a10;
+  --ps1-s3: #062607;
+  --ps1-s4: #020e03;
+}
+
+.ps1-3d-ice {
+  color: #8cf0ff;
+  --ps1-s1: #1c7aa6;
+  --ps1-s2: #0e4663;
+  --ps1-s3: #062233;
+  --ps1-s4: #020b12;
+}
+
+.ps1-3d-red {
+  color: #ff6e54;
+  --ps1-s1: #992212;
+  --ps1-s2: #591007;
+  --ps1-s3: #2e0602;
+  --ps1-s4: #120201;
+}
+
+.ps1-3d-purple {
+  color: #e4b5ff;
+  --ps1-s1: #7036a6;
+  --ps1-s2: #3f1863;
+  --ps1-s3: #1e0833;
+  --ps1-s4: #0b0214;
+}
+
+.ps1-3d-pink {
+  color: #ff94cc;
+  --ps1-s1: #9e2d68;
+  --ps1-s2: #591238;
+  --ps1-s3: #2e071c;
+  --ps1-s4: #12020b;
 }
 
 .crt-scanlines {
@@ -190,6 +324,37 @@
   animation: lifeStarSpin 0.9s linear infinite;
 }
 
+@keyframes bonusDropFall {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1.06) rotate(0deg);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(var(--drop-dx, 8px), -14px) scale(1.0) rotate(var(--drop-rot, -14deg));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--drop-dx, 8px) * 2.1), 155px) scale(0.76) rotate(calc(var(--drop-rot, -14deg) * 2.6));
+  }
+}
+
+.animate-bonus-drop {
+  animation: bonusDropFall 0.56s cubic-bezier(0.35, 0.02, 0.8, 0.65) forwards;
+}
+
+.ps1-bonus-word {
+  -webkit-text-stroke: 3px #091d0e;
+  paint-order: stroke fill;
+  text-shadow:
+    -3px -3px 0 #091d0e,
+    3px -3px 0 #091d0e,
+    -3px 3px 0 #091d0e,
+    3px 3px 0 #091d0e,
+    0 6px 0 #091d0e,
+    0 10px 16px rgba(0, 0, 0, 0.6);
+}
+
 /* Tactile PS1 Carved Timber, Jade & Wumpa Crate Button System */
 @layer components {
   .ps1-btn {
@@ -319,4 +484,244 @@
   }
 }
 
+/* Classic PS1 Game Over screen choreography */
+@keyframes ps1GameOverSlam {
+  0% {
+    opacity: 0;
+    transform: translateY(-96px) scale(2.35) rotate(-8deg);
+  }
+  58% {
+    opacity: 1;
+    transform: translateY(10px) scale(0.92) rotate(1.5deg);
+  }
+  74% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1.06) rotate(-1deg);
+  }
+  88% {
+    opacity: 1;
+    transform: translateY(3px) scale(0.98) rotate(0.5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
 
+@keyframes ps1PlaqueImpact {
+  0%, 100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  18% {
+    transform: translate(-5px, 9px) rotate(-1.2deg);
+  }
+  38% {
+    transform: translate(6px, -4px) rotate(0.9deg);
+  }
+  62% {
+    transform: translate(-3px, 3px) rotate(-0.5deg);
+  }
+  82% {
+    transform: translate(2px, -1px) rotate(0.2deg);
+  }
+}
+
+@keyframes ps1ChaseRun {
+  0% {
+    transform: translateX(-280px);
+    opacity: 1;
+  }
+  96% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(calc(100vw + 280px));
+    opacity: 0;
+  }
+}
+
+@keyframes ps1ChaseBob {
+  0%, 100% {
+    transform: translateY(0px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-9px) rotate(3deg);
+  }
+}
+
+@keyframes ps1ArrowBounce {
+  0%, 100% {
+    transform: translateX(0px);
+  }
+  50% {
+    transform: translateX(5px);
+  }
+}
+
+.animate-ps1-gameover-slam {
+  animation: ps1GameOverSlam 0.42s cubic-bezier(0.18, 0.9, 0.28, 1) forwards;
+}
+
+.animate-ps1-plaque-impact {
+  animation: ps1PlaqueImpact 0.34s ease-out both;
+}
+
+.animate-ps1-chase-run {
+  animation: ps1ChaseRun 2.15s linear forwards;
+}
+
+.animate-ps1-chase-bob {
+  animation: ps1ChaseBob 0.19s ease-in-out infinite;
+}
+
+.animate-ps1-arrow-bounce {
+  animation: ps1ArrowBounce 0.55s ease-in-out infinite;
+}
+
+.ps1-gameover-choice-text {
+  font-family: 'Bungee', Impact, 'Arial Black', sans-serif;
+  background: linear-gradient(180deg, #ffbd1f 0%, #ff5a10 48%, #cf1e04 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 2px #1a0600;
+  paint-order: stroke fill;
+  filter: drop-shadow(0 4px 0 #100400) drop-shadow(2px 6px 4px rgba(0, 0, 0, 0.72));
+}
+
+.ps1-gameover-choice-selected {
+  background: linear-gradient(180deg, #fff057 0%, #ff7a14 48%, #e32404 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 0 #100400) drop-shadow(0 0 12px rgba(255, 162, 34, 0.55));
+}
+
+/* Authentic PS1 Carved Wooden SAVE / LOAD Screen */
+.ps1-save-wall {
+  background:
+    radial-gradient(ellipse at 50% 48%, rgba(168, 92, 32, 0.22) 0%, rgba(36, 14, 4, 0.45) 55%, rgba(12, 4, 1, 0.9) 100%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(16, 6, 1, 0.62) 0px,
+      rgba(16, 6, 1, 0.62) 3px,
+      rgba(104, 48, 16, 0.14) 3px,
+      rgba(68, 30, 10, 0.26) 44px,
+      rgba(42, 18, 5, 0.34) 68px,
+      rgba(18, 7, 2, 0.55) 72px
+    ),
+    linear-gradient(180deg, #3c1b09 0%, #261005 50%, #1a0a03 100%);
+}
+
+.ps1-save-rope {
+  background: repeating-linear-gradient(
+    -35deg,
+    #c8924d 0px,
+    #c8924d 4px,
+    #784c1c 4px,
+    #784c1c 8px
+  );
+  border: 1.5px solid #2b1404;
+  box-shadow: 2px 3px 6px rgba(0, 0, 0, 0.7);
+}
+
+.ps1-save-frame {
+  position: relative;
+  background: linear-gradient(180deg, #d79c4c 0%, #b5762f 52%, #7d4a18 100%);
+  border: 2.5px solid #240e02;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 229, 163, 0.55),
+    inset 0 -2px 0 rgba(48, 21, 5, 0.65),
+    0 5px 0 #140702,
+    0 9px 18px rgba(0, 0, 0, 0.65);
+}
+
+.ps1-save-frame-active {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 244, 180, 0.8),
+    inset 0 -2px 0 rgba(94, 48, 8, 0.65),
+    0 0 0 2.5px #ffeb3b,
+    0 5px 0 #140702,
+    0 0 20px rgba(255, 212, 56, 0.45);
+}
+
+.ps1-save-frame-disabled {
+  background: linear-gradient(180deg, #8b764e 0%, #6d5c3b 52%, #4a3d24 100%);
+  border: 2.5px solid #22190c;
+  box-shadow:
+    inset 0 2px 0 rgba(212, 198, 160, 0.3),
+    0 5px 0 #140e06,
+    0 9px 16px rgba(0, 0, 0, 0.6);
+}
+
+.ps1-save-header {
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(92, 46, 12, 0.14) 0px,
+      rgba(92, 46, 12, 0.14) 2px,
+      transparent 2px,
+      transparent 9px
+    ),
+    linear-gradient(180deg, #f1c378 0%, #daa052 54%, #b67a32 100%);
+  border-bottom: 2.5px solid #301404;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 246, 204, 0.62),
+    0 2px 0 rgba(36, 14, 3, 0.45);
+}
+
+.ps1-save-header-disabled {
+  background:
+    linear-gradient(180deg, #9f8a62 0%, #83714d 58%, #635436 100%);
+  border-bottom: 2.5px solid #241b0c;
+  box-shadow: inset 0 2px 0 rgba(218, 205, 172, 0.32);
+}
+
+.ps1-save-tray {
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(22, 8, 2, 0.24) 0px,
+      rgba(22, 8, 2, 0.24) 2px,
+      transparent 2px,
+      transparent 16px
+    ),
+    linear-gradient(180deg, #4b230b 0%, #5f2c0e 45%, #3c1b07 100%);
+  box-shadow:
+    inset 0 3px 8px rgba(10, 3, 0, 0.72),
+    inset 0 -2px 4px rgba(16, 6, 1, 0.52);
+}
+
+.ps1-save-tray-disabled {
+  background: linear-gradient(180deg, #3c2a17 0%, #4a351e 48%, #2e2011 100%);
+  box-shadow: inset 0 3px 8px rgba(8, 5, 2, 0.72);
+}
+
+.ps1-save-slat-a {
+  background: linear-gradient(180deg, #d79c4c 0%, #b5772d 100%);
+  border-bottom: 2px solid #2d1304;
+  border-left: 2.5px solid #2b1204;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 168, 0.52);
+}
+
+.ps1-save-slat-b {
+  background: linear-gradient(180deg, #b87a30 0%, #8c5218 100%);
+  border-bottom: 2px solid #2d1304;
+  border-left: 2.5px solid #2b1204;
+  box-shadow: inset 0 1px 0 rgba(244, 200, 128, 0.42);
+}
+
+.ps1-save-slat-disabled {
+  background: linear-gradient(180deg, #7e6d4a 0%, #5e5034 100%);
+  border-bottom: 2px solid #241b0c;
+  border-left: 2.5px solid #241b0c;
+  box-shadow: inset 0 1px 0 rgba(206, 194, 160, 0.25);
+}
+
+.ps1-save-nailed-tag {
+  background: linear-gradient(180deg, #c69c5b 0%, #9b7339 100%);
+  border: 2px solid #261808;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 178, 0.45),
+    0 2px 4px rgba(0, 0, 0, 0.65);
+}
