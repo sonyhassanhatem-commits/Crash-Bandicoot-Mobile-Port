@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1966a8"/>
+      <stop offset="65%" stop-color="#2fa2d6"/>
+      <stop offset="100%" stop-color="#194d20"/>
+    </linearGradient>
+    <linearGradient id="crateFace" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#d4893b"/>
+      <stop offset="100%" stop-color="#7d4112"/>
+    </linearGradient>
+    <linearGradient id="crateFrame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f0a84a"/>
+      <stop offset="100%" stop-color="#8c4711"/>
+    </linearGradient>
+    <linearGradient id="goldText" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff44f"/>
+      <stop offset="55%" stop-color="#ffbf14"/>
+      <stop offset="100%" stop-color="#e36d05"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- subtle retro PS1 scanline feel -->
+  <g opacity="0.14">
+    <rect y="32" width="512" height="12" fill="#000"/>
+    <rect y="80" width="512" height="12" fill="#000"/>
+    <rect y="128" width="512" height="12" fill="#000"/>
+    <rect y="176" width="512" height="12" fill="#000"/>
+    <rect y="224" width="512" height="12" fill="#000"/>
+    <rect y="272" width="512" height="12" fill="#000"/>
+    <rect y="320" width="512" height="12" fill="#000"/>
+    <rect y="368" width="512" height="12" fill="#000"/>
+    <rect y="416" width="512" height="12" fill="#000"/>
+    <rect y="464" width="512" height="12" fill="#000"/>
+  </g>
+  <!-- wooden crate shadow -->
+  <rect x="92" y="102" width="344" height="344" rx="28" fill="#1b0902" opacity="0.72"/>
+  <!-- wooden crate body -->
+  <rect x="78" y="84" width="344" height="344" rx="26" fill="url(#crateFrame)" stroke="#301505" stroke-width="14"/>
+  <!-- inner slats -->
+  <rect x="122" y="128" width="256" height="256" rx="10" fill="url(#crateFace)" stroke="#401b06" stroke-width="10"/>
+  <line x1="122" y1="192" x2="378" y2="192" stroke="#471f07" stroke-width="8"/>
+  <line x1="122" y1="256" x2="378" y2="256" stroke="#471f07" stroke-width="8"/>
+  <line x1="122" y1="320" x2="378" y2="320" stroke="#471f07" stroke-width="8"/>
+  <!-- diagonal brace -->
+  <polygon points="122,128 168,128 378,338 378,384 332,384 122,174" fill="#c7782e" stroke="#421c07" stroke-width="8" opacity="0.88"/>
+  <!-- corner rivets -->
+  <circle cx="102" cy="108" r="10" fill="#2e1304"/>
+  <circle cx="398" cy="108" r="10" fill="#2e1304"/>
+  <circle cx="102" cy="404" r="10" fill="#2e1304"/>
+  <circle cx="398" cy="404" r="10" fill="#2e1304"/>
+  <!-- bold retro 96 badge -->
+  <g transform="translate(250, 266)">
+    <text x="6" y="64" font-family="Impact, Arial Black, sans-serif" font-size="184" font-weight="900" text-anchor="middle" fill="#290c02" stroke="#180601" stroke-width="26" stroke-linejoin="round">96</text>
+    <text x="0" y="56" font-family="Impact, Arial Black, sans-serif" font-size="184" font-weight="900" text-anchor="middle" fill="url(#goldText)" stroke="#3d1802" stroke-width="14" stroke-linejoin="round">96</text>
+  </g>
+</svg>
