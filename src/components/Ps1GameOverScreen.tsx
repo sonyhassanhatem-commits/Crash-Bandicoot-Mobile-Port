@@ -24,6 +24,7 @@ import {
   createPs1PointerMesh,
   createPs1WordGroup,
 } from '../game/ps1Text3d';
+import { getActivePerfProfile } from '../game/mobileProfile';
 import { computeGameOverSlamState } from '../game/rules';
 
 interface Ps1GameOverScreenProps {
@@ -309,11 +310,12 @@ export const Ps1GameOverScreen: React.FC<Ps1GameOverScreenProps> = ({
     const container = mountRef.current;
     if (!container) return;
 
+    const perfProfile = getActivePerfProfile();
     const isSoftwareGl = detectSoftwareWebGL();
     const maybeRenderer = createSafeWebGLRenderer({
       antialias: false,
       alpha: false,
-      powerPreference: 'high-performance',
+      powerPreference: perfProfile.tier === 'low' ? 'default' : 'high-performance',
     });
     if (!maybeRenderer) {
       setGlUnavailable(true);
@@ -332,12 +334,24 @@ export const Ps1GameOverScreen: React.FC<Ps1GameOverScreenProps> = ({
     const getRenderDims = () => {
       const cw = Math.max(container.clientWidth, 320);
       const ch = Math.max(container.clientHeight, 200);
-      const ps1W = isSoftwareGl ? 426 : 560;
+      const ps1W =
+        perfProfile.tier === 'low'
+          ? 368
+          : isSoftwareGl || perfProfile.tier === 'balanced'
+            ? 426
+            : 560;
       const ps1H = Math.max(180, Math.round(ps1W * (ch / cw)));
       return { cw, ch, ps1W, ps1H };
     };
 
+    const getCameraZForAspect = (aspect: number) => {
+      if (aspect >= 1.38) return 11.4;
+      const halfFovTan = Math.tan(THREE.MathUtils.degToRad(35 * 0.5));
+      return Math.max(11.4, Math.min(27.5, 4.4 / (Math.max(0.42, aspect) * halfFovTan)));
+    };
+
     const initialDims = getRenderDims();
+    const initialAspect = initialDims.cw / initialDims.ch;
     renderer.setSize(initialDims.ps1W, initialDims.ps1H, false);
     renderer.domElement.className = 'w-full h-full block pointer-events-none';
     renderer.domElement.style.imageRendering = 'pixelated';
@@ -347,8 +361,8 @@ export const Ps1GameOverScreen: React.FC<Ps1GameOverScreenProps> = ({
     scene.fog = new THREE.FogExp2(0x07222b, 0.022);
 
     // Underside-up TitleLogo3d camera angle so gold extruded undersides glow cleanly like image_a4bd6276.png
-    const camera = new THREE.PerspectiveCamera(35, initialDims.cw / initialDims.ch, 0.1, 70);
-    const camBasePos = new THREE.Vector3(0.28, -0.62, 11.4);
+    const camera = new THREE.PerspectiveCamera(35, initialAspect, 0.1, 80);
+    const camBasePos = new THREE.Vector3(0.28, -0.62, getCameraZForAspect(initialAspect));
     const camBaseLook = new THREE.Vector3(0, -0.18, 0);
     camera.position.copy(camBasePos);
     camera.lookAt(camBaseLook);
@@ -379,7 +393,7 @@ export const Ps1GameOverScreen: React.FC<Ps1GameOverScreenProps> = ({
 
     // 1. Carved teal Aztec temple idol stone wall backdrop surrounding the plaque & menu
     const wallTex = createTempleIdolWallTexture();
-    const wallGeo = new THREE.PlaneGeometry(30, 18);
+    const wallGeo = new THREE.PlaneGeometry(34, 24);
     const wallMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: wallTex,
@@ -652,7 +666,11 @@ export const Ps1GameOverScreen: React.FC<Ps1GameOverScreenProps> = ({
     const handleResize = () => {
       if (!container) return;
       const d = getRenderDims();
-      camera.aspect = d.cw / d.ch;
+      const aspect = d.cw / d.ch;
+      camera.aspect = aspect;
+      camBasePos.z = getCameraZForAspect(aspect);
+      camera.position.copy(camBasePos);
+      camera.lookAt(camBaseLook);
       camera.updateProjectionMatrix();
       renderer.setSize(d.ps1W, d.ps1H, false);
       updateHitTargets();
@@ -702,6 +720,10 @@ export const Ps1GameOverScreen: React.FC<Ps1GameOverScreenProps> = ({
 
     function tick() {
       if (disposed) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        timeoutId = window.setTimeout(() => scheduleNextFrame(tick), 250);
+        return;
+      }
       const elapsed = (performance.now() - startMs) / 1000;
       const dt = Math.min(0.05, Math.max(0.001, elapsed - prevElapsed));
       const state = computeGameOverSlamState(elapsed, prevElapsed, {
@@ -902,9 +924,10 @@ export const Ps1GameOverScreen: React.FC<Ps1GameOverScreenProps> = ({
             style={{
               left: `${yesRect.x}%`,
               top: `${yesRect.y}%`,
+              height: `${Math.max(2.2, Math.min(8.5, Math.abs(noRect.y - yesRect.y) * 0.88))}%`,
               transform: 'translate(-50%, -50%)',
             }}
-            className="fixed z-30 w-36 h-12 bg-transparent cursor-pointer focus:outline-none"
+            className="fixed z-30 w-[18%] min-w-[78px] max-w-[152px] min-h-[20px] max-h-[52px] bg-transparent cursor-pointer focus:outline-none"
           >
             <span className="sr-only">Yes</span>
           </button>
@@ -918,9 +941,10 @@ export const Ps1GameOverScreen: React.FC<Ps1GameOverScreenProps> = ({
             style={{
               left: `${noRect.x}%`,
               top: `${noRect.y}%`,
+              height: `${Math.max(2.2, Math.min(8.5, Math.abs(noRect.y - yesRect.y) * 0.88))}%`,
               transform: 'translate(-50%, -50%)',
             }}
-            className="fixed z-30 w-32 h-12 bg-transparent cursor-pointer focus:outline-none"
+            className="fixed z-30 w-[16%] min-w-[72px] max-w-[136px] min-h-[20px] max-h-[52px] bg-transparent cursor-pointer focus:outline-none"
           >
             <span className="sr-only">No</span>
           </button>

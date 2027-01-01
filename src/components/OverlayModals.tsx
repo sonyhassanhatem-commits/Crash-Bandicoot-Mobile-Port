@@ -1452,20 +1452,11 @@ export const OutcomeModal: React.FC<OutcomeModalProps> = ({
   onRetry,
   onTitle,
 }) => {
-  const isCompactPort = useCompactViewport();
   const stage = STAGES[hud.stageId];
   const nextId = stage.nextStageId;
   const isFinalCampaignClear = hud.victory && hud.stageId === 'ch5-boss';
   const isPostGameReturnAction = (isFinalCampaignClear || Boolean(stage.postgameSide && !nextId)) && Boolean(onOpenPostGame);
   const [selectedIndex, setSelectedIndex] = useState(0);
-
-  const gameOverItems: Ps1MenuItem[] = useMemo(
-    () => [
-      { id: 'retry', label3d: 'TRY AGAIN', ariaLabel: 'Try Again', isStart: true, action: onRetry },
-      { id: 'title', label3d: 'TITLE SCREEN', ariaLabel: 'Title Screen', action: onTitle },
-    ],
-    [onRetry, onTitle],
-  );
 
   const primaryVictoryAction = nextId
     ? () => onContinue(nextId)
@@ -1473,9 +1464,7 @@ export const OutcomeModal: React.FC<OutcomeModalProps> = ({
       ? onOpenPostGame
       : onRetry;
 
-  const actions = hud.victory
-    ? [primaryVictoryAction, onRetry, onTitle]
-    : gameOverItems.map((i) => i.action);
+  const actions = [primaryVictoryAction, onRetry, onTitle];
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -1669,97 +1658,6 @@ export const OutcomeModal: React.FC<OutcomeModalProps> = ({
           >
             TITLE
           </Ps1TactileButton>
-        </div>
-      </div>
-    );
-  }
-
-  if (isCompactPort) {
-    return (
-      <div
-        role="dialog"
-        aria-label="Game Over"
-        data-testid="gameover-menu-mobile"
-        style={{
-          paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
-          paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
-        }}
-        className="fixed inset-0 z-20 flex flex-col items-center justify-center px-4 sm:px-6 bg-black/74 overflow-y-auto"
-      >
-        <div className="w-full max-w-md flex flex-col items-center gap-3 my-auto py-2">
-          <PlaqueBanner3d
-            title="GAME OVER"
-            subtitle={`CHAPTER ${hud.chapter} - ${hud.stageTitle.toUpperCase()}`}
-            testId="gameover-plaque-3d"
-            className="relative w-[320px] sm:w-[410px] max-w-[90vw] h-[112px] sm:h-[144px] select-none shrink-0"
-          />
-
-          <div className="flex items-center justify-around w-full py-1">
-            <div className="flex flex-col items-center gap-1">
-              <Ps1Text3d text="PROGRESS" color="cream" size="xs" arched={false} />
-              <Ps1Text3d
-                text={`${hud.progressPct}%`}
-                color="gold"
-                mode="digits"
-                size="md"
-              />
-            </div>
-
-            <div className="flex flex-col items-center gap-1">
-              <Ps1Text3d text="CRATES" color="cream" size="xs" arched={false} />
-              <Ps1Text3d
-                text={`${hud.cratesBroken}/${hud.cratesTotal}`}
-                color="orange"
-                mode="digits"
-                size="md"
-              />
-            </div>
-
-            <div className="flex flex-col items-center gap-1">
-              <Ps1Text3d
-                text={hud.hiddenTotal > 0 ? 'SECRETS' : 'FRUITS'}
-                color="cream"
-                size="xs"
-                arched={false}
-              />
-              <Ps1Text3d
-                text={
-                  hud.hiddenTotal > 0
-                    ? `${hud.hiddenFound}/${hud.hiddenTotal}`
-                    : String(hud.fruits)
-                }
-                color="gold"
-                mode="digits"
-                size="md"
-              />
-            </div>
-          </div>
-
-          <nav
-            aria-label="Game Over Menu"
-            className="ps1-plank-panel rounded-2xl w-full p-3 sm:p-4 flex flex-col gap-2.5"
-          >
-            <Ps1TactileButton
-              tone="emerald"
-              data-start="true"
-              aria-label="Try Again"
-              icon={<RestartLoopSvg className="w-6 h-6 text-[#d8ffcf]" />}
-              onClick={onRetry}
-              className="w-full min-h-[54px] text-lg"
-            >
-              TRY AGAIN
-            </Ps1TactileButton>
-
-            <Ps1TactileButton
-              tone="wood"
-              aria-label="Title Screen"
-              icon={<BackArrowSvg className="w-5 h-5 text-amber-200" />}
-              onClick={onTitle}
-              className="w-full min-h-[48px] text-sm sm:text-base"
-            >
-              TITLE SCREEN
-            </Ps1TactileButton>
-          </nav>
         </div>
       </div>
     );
